@@ -105,12 +105,17 @@ def test_reschedule(browser, db):
 
 
 def test_due_reminders_are_sent_once_and_logged(app, browser, db):
-    """Seed data has appointments within their reminder window (today/tomorrow)."""
+    """A reminder is due once 'now' is inside the appointment's reminder window."""
     reception = browser("reception")
+    tomorrow = (date.today() + timedelta(days=1)).isoformat()
+    # Liam has no email address; SMS, 48 hours before -> due whatever the time of day
+    reception.post("/appointments/new", booking(patient_id=6, specialist_id=3, room_id=4,
+                                                date=tomorrow, time="19:00", reminder_method="SMS",
+                                                reminder_hours_before=48))
     due = db("SELECT COUNT(*) AS n FROM v_appointment a WHERE a.status IN ('PENDING','CONFIRMED') "
              "AND a.reminder_method <> 'NONE' AND a.start_at > NOW() "
              "AND a.start_at <= NOW() + INTERVAL a.reminder_hours_before HOUR")[0]["n"]
-    assert due >= 2                                   # at least tomorrow's two appointments
+    assert due >= 1
     before = db("SELECT COUNT(*) AS n FROM notification")[0]["n"]
     page = reception.post("/reminders/run").get_data(as_text=True)
     assert "Reminder job finished" in page
@@ -121,7 +126,7 @@ def test_due_reminders_are_sent_once_and_logged(app, browser, db):
     sent = [n for n in created if n["status"] == "SENT"]
     assert sent and all(n["sent_at"] is not None for n in sent)
     assert len(os.listdir(app.config["OUTBOX_DIR"])) == len(sent)   # mock delivery wrote files
-    # Liam has no email address but an SMS reminder -> delivered to his phone number
+    # the SMS reminder goes to the phone number
     liam = [n for n in created if n["recipient"] == "+34 600 000 050"]
     assert liam and liam[0]["channel"] == "SMS"
     # running the job again sends nothing twice
@@ -133,7 +138,8 @@ def test_missing_contact_details_are_recorded_as_failed(browser, db):
     reception = browser("reception")
     tomorrow = (date.today() + timedelta(days=1)).isoformat()
     reception.post("/appointments/new", booking(patient_id=6, specialist_id=3, room_id=4,
-                                                date=tomorrow, time="18:00"))   # EMAIL, no email
+                                                date=tomorrow, time="18:00",
+                                                reminder_hours_before=48))   # EMAIL, no email
     reception.post("/reminders/run")
     row = db("SELECT n.status, n.error_message FROM notification n JOIN appointment a USING (appointment_id) "
              "WHERE a.patient_id = 6 AND n.channel = 'EMAIL'")[0]

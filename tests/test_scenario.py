@@ -32,7 +32,7 @@ def test_step_2_two_appointments_with_two_departments(browser, db):
     reception = browser("reception")
     common = {"patient_id": pid(), "date": TOMORROW, "duration_minutes": "45",
               "appointment_type": "Initial consultation", "reminder_method": "EMAIL",
-              "reminder_hours_before": "24"}
+              "reminder_hours_before": "48"}        # 48 h: due at any time of day
     reception.post("/appointments/new", dict(common, specialist_id="1", room_id="2", time="08:00"))
     reception.post("/appointments/new", dict(common, specialist_id="2", room_id="3", time="09:00"))
     rows = db("SELECT department_name, specialist_name FROM v_appointment WHERE patient_id = %s "

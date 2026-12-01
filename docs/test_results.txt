@@ -1,7 +1,7 @@
 ============================= test session starts ==============================
 platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.6.0 -- /usr/local/bin/python3
 cachedir: .pytest_cache
-rootdir: /home/claude/medical-center
+rootdir: /home/claude/databse-systems-project
 plugins: platformdirs-4.13.5, anyio-4.15.1
 collecting ... collected 166 items
 
@@ -172,4 +172,4 @@ tests/test_scenario.py::test_step_8_specialists_record_actual_costs_and_complete
 tests/test_scenario.py::test_step_9_finance_audits_and_calculates_specialist_payments PASSED
 tests/test_scenario.py::test_step_10_reports PASSED
 
-============================= 166 passed in 39.44s =============================
+============================= 166 passed in 38.77s =============================
