@@ -60,17 +60,41 @@ python run.py
 
 Open <http://127.0.0.1:5050>.
 
-### Demo accounts (password `demo1234` for all)
+### Signing in
 
-| Username | Person | Role |
-|---|---|---|
-| `reception` | Laura Reyes | Administrator / Receptionist |
-| `brown` | Dr. Michael Brown | Specialist, Dentistry |
-| `wilson` | Dr. Sarah Wilson | Specialist, Podiatry |
-| `garcia` | Dr. Elena Garcia | Specialist, Physiotherapy (paid a fixed fee per session) |
-| `clark` | Dr. Emma Clark | Specialist, Dentistry (second dentist) |
-| `finance` | Frank Miller | Finance / Accountant |
-| `admin` | Alex Morgan | System Administrator |
+The first page at <http://127.0.0.1:5050> is the app's own sign-in screen.
+
+![Sign-in screen](docs/sign_in_screen.png)
+
+Enter one of the demo usernames below. The password is `demo1234` for all of them; the
+accounts are also listed at the bottom of the sign-in page.
+
+| Username | Person | Role | What this account can do |
+|---|---|---|---|
+| `reception` | Laura Reyes | Administrator / Receptionist | Register patients, book appointments, send reminders, set and approve budgets |
+| `brown` | Dr. Michael Brown | Specialist, Dentistry | Open his own dental cases: tooth chart, treatment plan, sessions and costs |
+| `wilson` | Dr. Sarah Wilson | Specialist, Podiatry | Open her own podiatry cases, with the foot chart |
+| `garcia` | Dr. Elena Garcia | Specialist, Physiotherapy | Her own cases; paid a fixed fee per session |
+| `clark` | Dr. Emma Clark | Specialist, Dentistry | Second dentist; sees only her own cases |
+| `finance` | Frank Miller | Finance / Accountant | Audit costs, record payments, calculate specialist payments, run reports |
+| `admin` | Alex Morgan | System Administrator | Users, roles and permissions, settings, record locks, audit trail |
+
+Each account sees a different menu and dashboard, because access is decided by the role. Start
+with `reception` to look around.
+
+How sign-in works:
+
+- These are sample accounts created by `database/seed.sql` and stored in the `app_user` table.
+  They are separate from the MySQL login in `.env`, which only the application uses.
+- Passwords are stored as salted PBKDF2 hashes, never as plain text.
+- A wrong username or password gives the same message for both, and the attempt is written to
+  the audit trail.
+- **Sign out** (top right) ends the session and releases any patient record the user had open
+  for editing. A session also ends after 30 minutes without activity (configurable under
+  Settings).
+- To demonstrate two users at once, sign in as a second account in a private / incognito window.
+- The system administrator creates real accounts under **Users** and can change any password
+  there.
 
 ### If something goes wrong
 
