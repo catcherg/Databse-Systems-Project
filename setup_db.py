@@ -2,8 +2,10 @@
 
     python setup_db.py      create (or reset) the database with the sample data
 
-Connection settings come from .env (see .env.example).
+Connection settings come from .env (see .env.example). If MySQL refuses the
+password, the script asks for it and saves it in .env.
 """
+import getpass
 import os
 import shutil
 import sys
@@ -113,14 +115,46 @@ def build_database(db_name=None, seed=True, upload_dir=None, verbose=True):
         connection.close()
 
 
-if __name__ == "__main__":
-    try:
-        build_database()
-    except pymysql.err.OperationalError as error:
-        print("\nCould not connect to MySQL: %s" % (error,), file=sys.stderr)
-        print("Check that the MySQL server is running and that DB_USER / DB_PASSWORD "
-              "in .env are correct.", file=sys.stderr)
-        sys.exit(1)
+def save_password(password, env_path=None):
+    """Store the MySQL password in .env (created from .env.example if needed)."""
+    env_path = env_path or os.path.join(BASE_DIR, ".env")
+    if not os.path.exists(env_path):
+        shutil.copyfile(os.path.join(BASE_DIR, ".env.example"), env_path)
+    with open(env_path, encoding="utf-8") as handle:
+        lines = handle.read().splitlines()
+    for index, line in enumerate(lines):
+        if line.startswith("DB_PASSWORD="):
+            lines[index] = "DB_PASSWORD=" + password
+            break
+    else:
+        lines.append("DB_PASSWORD=" + password)
+    with open(env_path, "w", encoding="utf-8") as handle:
+        handle.write("\n".join(lines) + "\n")
+    Config.DB_PASSWORD = password
+
+
+def main():
+    for attempt in range(4):
+        try:
+            build_database()
+            break
+        except pymysql.err.OperationalError as error:
+            refused = error.args[0] in (1045, 1698)
+            if refused and sys.stdin.isatty() and attempt < 3:
+                # MySQL has a password that .env does not know yet: ask for it once
+                print("\nMySQL refused the login for user '%s' (the password in .env is "
+                      "missing or wrong)." % Config.DB_USER)
+                save_password(getpass.getpass(
+                    "MySQL password for '%s' (not shown while you type): " % Config.DB_USER))
+                continue
+            print("\nCould not connect to MySQL: %s" % (error,), file=sys.stderr)
+            print("Check that the MySQL server is running and that DB_USER / DB_PASSWORD "
+                  "in .env are correct.", file=sys.stderr)
+            sys.exit(1)
     print("\nDatabase '%s' is ready. Start the app with:  python run.py" % Config.DB_NAME)
     print("Demo logins (password demo1234): admin, reception, brown, wilson, garcia, "
           "clark, finance")
+
+
+if __name__ == "__main__":
+    main()

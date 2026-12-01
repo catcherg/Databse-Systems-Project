@@ -108,6 +108,11 @@ def register_error_handlers(app):
     def database_error(error):
         # Constraints and triggers are the last line of defence; when one of
         # them rejects a change, show its message instead of a crash page.
+        problem = db.connection_problem(error, app.config)
+        if problem:
+            app.logger.error("Database not available: %s", error)
+            return render_template("error.html", code=503, title=problem[0],
+                                   message=problem[1]), 503
         message = db.friendly_db_error(error)
         db.rollback()
         if message is None or request.method != "POST":

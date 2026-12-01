@@ -213,3 +213,34 @@ def test_registration_validation(browser, db):
     for form in bad:
         reception.post("/patients/new", form)
     assert db("SELECT COUNT(*) AS n FROM patient")[0]["n"] == before
+
+
+# ---- the database itself is not usable --------------------------------------
+
+def test_wrong_mysql_password_gives_a_helpful_page(app):
+    """If .env has the wrong MySQL password, signing in explains what to fix."""
+    from app import create_app
+    broken = create_app(dict(app.config, DB_PASSWORD="not-the-mysql-password"))
+    client = broken.test_client()
+    client.get("/login")
+    with client.session_transaction() as session:
+        token = session["csrf_token"]
+    response = client.post("/login", data={"username": "reception", "password": "demo1234",
+                                           "csrf_token": token})
+    page = response.get_data(as_text=True)
+    assert response.status_code == 503
+    assert "cannot sign in to MySQL" in page and "python setup_db.py" in page
+    assert "not-the-mysql-password" not in page
+
+
+def test_missing_database_gives_a_helpful_page(app):
+    from app import create_app
+    broken = create_app(dict(app.config, DB_NAME="medical_center_does_not_exist"))
+    client = broken.test_client()
+    client.get("/login")
+    with client.session_transaction() as session:
+        token = session["csrf_token"]
+    response = client.post("/login", data={"username": "reception", "password": "demo1234",
+                                           "csrf_token": token})
+    assert response.status_code == 503
+    assert "has not been set up" in response.get_data(as_text=True)

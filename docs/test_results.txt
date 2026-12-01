@@ -3,7 +3,7 @@ platform linux -- Python 3.13.18, pytest-9.1.1, pluggy-1.6.0 -- /usr/local/bin/p
 cachedir: .pytest_cache
 rootdir: /home/claude/databse-systems-project
 plugins: platformdirs-4.13.5, anyio-4.15.1
-collecting ... collected 166 items
+collecting ... collected 168 items
 
 tests/test_access.py::test_anonymous_user_is_sent_to_login[/] PASSED
 tests/test_access.py::test_anonymous_user_is_sent_to_login[/patients] PASSED
@@ -57,6 +57,8 @@ tests/test_access.py::test_case_specialist_must_practise_the_case_specialty PASS
 tests/test_access.py::test_case_needs_a_patient_and_a_specialist PASSED
 tests/test_access.py::test_clinical_value_must_use_a_field_of_the_case_specialty PASSED
 tests/test_access.py::test_registration_validation PASSED
+tests/test_access.py::test_wrong_mysql_password_gives_a_helpful_page PASSED
+tests/test_access.py::test_missing_database_gives_a_helpful_page PASSED
 tests/test_appointments.py::test_booking_creates_a_coded_appointment PASSED
 tests/test_appointments.py::test_overlapping_slot_for_the_same_specialist_is_refused[10:00] PASSED
 tests/test_appointments.py::test_overlapping_slot_for_the_same_specialist_is_refused[10:30] PASSED
@@ -172,4 +174,4 @@ tests/test_scenario.py::test_step_8_specialists_record_actual_costs_and_complete
 tests/test_scenario.py::test_step_9_finance_audits_and_calculates_specialist_payments PASSED
 tests/test_scenario.py::test_step_10_reports PASSED
 
-============================= 166 passed in 38.77s =============================
+============================= 168 passed in 34.03s =============================

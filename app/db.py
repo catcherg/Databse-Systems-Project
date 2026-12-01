@@ -97,3 +97,26 @@ def friendly_db_error(error):
     if code in (1205, 1213):         # lock wait timeout / deadlock
         return "Another user was saving at the same moment. Please try again."
     return None
+
+
+def connection_problem(error, config):
+    """If the error means the application cannot use the database at all
+    (wrong MySQL password, server stopped, database not created), return a
+    (title, message) pair that says what to do. Otherwise None."""
+    code = error.args[0] if error.args else None
+    if code in (1045, 1698):
+        return ("The application cannot sign in to MySQL",
+                "MySQL refused the login for user '%s'. The MySQL password in the .env file is "
+                "missing or wrong. This is the password of the MySQL server, not a demo account. "
+                "Run  python setup_db.py  (it asks for the password and saves it), then start "
+                "the app again." % config["DB_USER"])
+    if code in (2002, 2003):
+        return ("The MySQL server is not running",
+                "Nothing answered at %s:%s. Start MySQL (with Homebrew: brew services start "
+                "mysql), then reload this page." % (config["DB_HOST"], config["DB_PORT"]))
+    if code in (1049, 1146):
+        return ("The database has not been set up",
+                "The database '%s' or one of its tables does not exist yet. Run  "
+                "python setup_db.py  to create it and load the sample data, then reload this "
+                "page." % config["DB_NAME"])
+    return None

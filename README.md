@@ -19,7 +19,7 @@ locking of patient records.
 | `docs/relational_schema.pdf` (+ `.png`) | Relational schema diagram generated from the live database |
 | `docs/DESIGN.md` | Design decisions and an explanation of every table, constraint and trigger |
 | `docs/DEMO_SCRIPT.md` | Click-by-click walkthrough for the in-class demo |
-| `docs/TESTING.md` | Test cases and results (166 automated tests) |
+| `docs/TESTING.md` | Test cases and results (168 automated tests) |
 | `app/` | The application (see "Code map" below) |
 | `tests/` | The automated tests |
 | `setup_db.py`, `run.py`, `backup.py` | Create the database, start the app, back everything up |
@@ -41,7 +41,8 @@ pip install -r requirements.txt
 ```
 
 **3. Tell the app how to reach MySQL.** Copy `.env.example` to `.env` and set `DB_USER` and
-`DB_PASSWORD` (leave the password empty if root has none).
+`DB_PASSWORD` (leave the password empty if root has none). If you skip the password,
+`setup_db.py` asks for it in the next step and saves it for you.
 
 **4. Create the database and load the sample data:**
 
@@ -101,7 +102,8 @@ How sign-in works:
 | Message | Fix |
 |---|---|
 | `Could not connect to MySQL` | The server is not running, or `.env` has the wrong user or password |
-| `Access denied for user` | Wrong `DB_PASSWORD` in `.env` |
+| `Access denied for user 'root'` in Terminal, or the page "The application cannot sign in to MySQL" after pressing Sign in | `.env` has no (or the wrong) MySQL password. This is the password of your MySQL server, not `demo1234`. Run `python setup_db.py`: it asks for the password, saves it in `.env` and loads the data. Then `python run.py` |
+| The page "The database has not been set up" | `python setup_db.py` has not been run successfully yet |
 | Error 1419 while loading `schema.sql` | Your MySQL user may not create triggers. Use `root`, or run `SET GLOBAL log_bin_trust_function_creators = 1;` once |
 | `Address already in use` | Another program uses port 5050: start with `PORT=5051 python run.py` |
 | `cryptography package is required` | `pip install -r requirements.txt` was skipped |

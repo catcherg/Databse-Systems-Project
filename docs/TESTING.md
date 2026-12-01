@@ -1,6 +1,6 @@
 # Testing
 
-166 automated tests, all passing. Full output of the last run: `docs/test_results.txt`.
+168 automated tests, all passing. Full output of the last run: `docs/test_results.txt`.
 
 ```
 python -m pytest            # all tests, about 40 seconds
@@ -54,7 +54,7 @@ application and send raw SQL, to prove that a rule is enforced by the database i
 | Budget alerts | Case over its limit and patient over budget both reported |
 | Change a budget | Old row closed, one current row, approval above allocation refused |
 
-## Access control and integrity (`tests/test_access.py`, 52 tests)
+## Access control and integrity (`tests/test_access.py`, 54 tests)
 
 | Test | Expected result |
 |---|---|
@@ -79,6 +79,7 @@ application and send raw SQL, to prove that a rule is enforced by the database i
 | Case without specialist or patient (raw SQL) | Refused |
 | Foot-chart value on a dental record (raw SQL) | Refused by trigger |
 | Registration with empty name, future birth date, bad phone, bad email, duplicate person | Nothing stored |
+| `.env` has the wrong MySQL password; the database does not exist | A page that names the problem and the fix, without showing the password |
 
 ## Appointments and reminders (`tests/test_appointments.py`, 14 tests)
 
