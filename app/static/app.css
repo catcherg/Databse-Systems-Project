@@ -170,8 +170,16 @@ details.add[open] > summary { margin-bottom: 10px; }
 .login-wrap { min-height: 100vh; display: grid; place-items: center; background: var(--brand-dark); }
 .login { width: 380px; background: #fff; border-radius: 12px; padding: 28px; }
 .login h1 { margin-bottom: 2px; }
-.login .demo { margin-top: 18px; font-size: .82rem; color: var(--muted); border-top: 1px solid var(--line); padding-top: 12px; }
+.login.wide { width: min(1040px, 94vw); display: grid; grid-template-columns: 300px 1fr; gap: 32px; align-items: start; margin: 24px 0; }
+.login .demo { font-size: .88rem; border-left: 1px solid var(--line); padding-left: 32px; }
+.login .demo h2 { font-size: 1rem; margin-bottom: 8px; }
 .login .demo code { background: #eef2f5; padding: 1px 5px; border-radius: 4px; }
+.login .demo table.data { font-size: .85rem; }
+.login .demo table.data td { padding: 6px 8px; }
+@media (max-width: 860px) {
+  .login.wide { grid-template-columns: 1fr; }
+  .login .demo { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); padding-top: 16px; }
+}
 
 /* ---------- dental chart (FDI numbering) ---------- */
 .teeth { display: inline-block; max-width: 100%; overflow-x: auto; padding: 10px 10px; border: 1px solid var(--line); border-radius: var(--radius); background: #fbfcfd; }

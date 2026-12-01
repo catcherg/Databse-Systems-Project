@@ -66,8 +66,8 @@ The first page at <http://127.0.0.1:5050> is the app's own sign-in screen.
 
 ![Sign-in screen](docs/sign_in_screen.png)
 
-Enter one of the demo usernames below. The password is `demo1234` for all of them; the
-accounts are also listed at the bottom of the sign-in page.
+Enter one of the demo usernames below. The password is `demo1234` for all of them. The
+sign-in page itself explains the accounts, and its **Use** buttons fill in the form for you.
 
 | Username | Person | Role | What this account can do |
 |---|---|---|---|
