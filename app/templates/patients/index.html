@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}Patients{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Patients</h1><p class="muted">{% if term %}Results for "{{ term }}"{% else %}All registered patients{% endif %} ({{ patients|length }})</p></div>
+  <div class="actions">{% if has_perm('patient.create') %}<a class="btn" href="{{ url_for('patients.new') }}">Register patient</a>{% endif %}</div>
+</div>
+<div class="card">
+  <form method="get" class="form-row" style="margin-bottom:12px">
+    <div><input type="search" name="q" value="{{ term }}" placeholder="Name, patient ID, phone or email" aria-label="Search"></div>
+    <div class="fit"><button class="btn secondary" type="submit">Search</button></div>
+  </form>
+  {% if patients %}
+  <div class="table-wrap"><table class="data">
+    <tr><th>Patient ID</th><th>Name</th><th>Date of birth</th><th>Phone</th><th>Email</th><th>Registered</th><th>Active cases</th><th></th></tr>
+    {% for p in patients %}
+    <tr>
+      <td class="nowrap"><a href="{{ url_for('patients.view', patient_id=p.patient_id) }}">{{ p.patient_code }}</a></td>
+      <td><a href="{{ url_for('patients.view', patient_id=p.patient_id) }}">{{ p.last_name }}, {{ p.first_name }}</a></td>
+      <td>{{ p.date_of_birth|dmy }}</td><td class="nowrap">{{ p.phone }}</td><td>{{ p.email or '-' }}</td>
+      <td>{{ p.registration_date|dmy }}</td><td>{{ p.active_cases }}</td>
+      <td>{% if p.locked_by_name %}<span class="badge warn" title="Being edited">Editing: {{ p.locked_by_name }}</span>{% endif %}</td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="empty">No patients match this search.</p>{% endif %}
+</div>
+{% endblock %}

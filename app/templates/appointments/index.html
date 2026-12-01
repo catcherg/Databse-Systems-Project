@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Appointments{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Appointments</h1>
+    <p class="muted">{% if mode == 'upcoming' %}All upcoming appointments{% else %}{{ day.strftime('%A %d %B %Y') }}{% endif %}{% if own_only %} &middot; your schedule{% endif %}</p></div>
+  <div class="actions">{% if has_perm('appointment.manage') %}<a class="btn" href="{{ url_for('appointments.new') }}">New appointment</a>{% endif %}</div>
+</div>
+
+<div class="card">
+  <form method="get" class="form-row">
+    <div class="fit"><a class="btn secondary" href="{{ url_for('appointments.index', date=prev_day.isoformat(), specialist_id=specialist_id or '', status=status) }}">&larr; Previous day</a></div>
+    <div><label for="date">Day</label><input id="date" name="date" type="date" value="{{ day.isoformat() }}"></div>
+    {% if not own_only %}
+    <div><label for="specialist_id">Specialist</label><select id="specialist_id" name="specialist_id">
+      <option value="">All specialists</option>
+      {% for s in specialists %}<option value="{{ s.specialist_id }}" {{ 'selected' if s.specialist_id == specialist_id else '' }}>{{ s.full_name }} - {{ s.department_name }}</option>{% endfor %}</select></div>
+    {% endif %}
+    <div><label for="status">Status</label><select id="status" name="status">
+      <option value="">Any status</option>
+      {% for s in statuses %}<option value="{{ s }}" {{ 'selected' if s == status else '' }}>{{ s|label }}</option>{% endfor %}</select></div>
+    <div class="fit"><button class="btn secondary" type="submit">Show day</button>
+      <button class="btn secondary" type="submit" name="view" value="upcoming">All upcoming</button></div>
+    <div class="fit"><a class="btn secondary" href="{{ url_for('appointments.index', date=next_day.isoformat(), specialist_id=specialist_id or '', status=status) }}">Next day &rarr;</a></div>
+  </form>
+</div>
+
+<div class="card">
+  {% if appointments %}
+  <div class="table-wrap"><table class="data">
+    <tr><th>{{ 'Date and time' if mode == 'upcoming' else 'Time' }}</th><th>Patient</th><th>Specialist</th><th>Room</th><th>Type</th><th>Status</th><th>Reminder</th><th></th></tr>
+    {% for a in appointments %}
+    <tr>
+      <td class="nowrap"><strong>{{ a.start_at|dmyhm if mode == 'upcoming' else a.start_at|hm }}</strong> - {{ a.end_at|hm }}<br><span class="muted small">{{ a.appointment_code }} &middot; {{ a.duration_minutes }} min</span></td>
+      <td><a href="{{ url_for('patients.view', patient_id=a.patient_id) }}">{{ a.patient_name }}</a><br><span class="muted small">{{ a.patient_code }}</span></td>
+      <td>{{ a.specialist_name }}<br><span class="muted small">{{ a.department_name }}</span></td>
+      <td>{{ a.room_name or '-' }}</td>
+      <td>{{ a.appointment_type }}</td>
+      <td>{{ m.badge(a.status) }}</td>
+      <td class="small">{% if a.reminder_method == 'NONE' %}<span class="muted">None</span>
+          {% else %}{{ a.reminder_method|label }}, {{ a.reminder_hours_before }} h before<br>{{ m.badge(a.reminder_status or 'NOT_SENT') }}{% endif %}</td>
+      <td class="right nowrap">
+        {% if has_perm('appointment.manage') and a.status in transitions %}
+          <a class="btn secondary small" href="{{ url_for('appointments.edit', appointment_id=a.appointment_id) }}">Reschedule</a>
+          <details class="edit"><summary>Change status</summary>
+            <form method="post" action="{{ url_for('appointments.set_status', appointment_id=a.appointment_id) }}">
+              {{ m.csrf() }}
+              {% for target in transitions[a.status] %}
+                <button class="btn small {{ 'danger' if target in ('CANCELLED', 'MISSED') else 'secondary' }}" name="status" value="{{ target }}" type="submit">{{ target|label }}</button>
+              {% endfor %}
+            </form>
+          </details>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table></div>
+  {% else %}<p class="empty">No appointments {{ 'are scheduled' if mode == 'upcoming' else 'on this day' }}{% if status or specialist_id %} with these filters{% endif %}.</p>{% endif %}
+</div>
+{% endblock %}

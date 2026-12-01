@@ -1,0 +1,221 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}{{ case.case_code }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ url_for('patients.index') }}">Patients</a> /
+  <a href="{{ url_for('patients.view', patient_id=case.patient_id) }}">{{ case.patient_name }} ({{ case.patient_code }})</a> / {{ case.case_code }}</div>
+<div class="page-head">
+  <div>
+    <h1>{{ case.case_code }} &middot; {{ case.title }}</h1>
+    <p class="muted">{{ case.specialty_name }} &middot; {{ case.specialist_name }} &middot; opened {{ case.opened_date|dmy }}
+      {% if case.completed_date %}&middot; completed {{ case.completed_date|dmy }}{% endif %}
+      &middot; {{ m.badge(case.status) }}{% if case.audit_status != 'NOT_SUBMITTED' %} Audit: {{ m.badge(case.audit_status) }}{% endif %}</p>
+  </div>
+  <div class="actions"><a class="btn secondary" href="{{ url_for('finance.case', case_id=case.case_id) }}">Costs and audit history</a></div>
+</div>
+
+{{ m.lock_banner(case.patient_id, lock, holds_lock, True, url_for('cases.view', case_id=case.case_id)) }}
+{% if holds_lock and not editable %}<div class="alert info">This case is {{ case.status|label|lower }}, so its clinical and cost data are frozen.</div>{% endif %}
+{% for alert in alerts %}<div class="alert {{ alert.level }}">Budget warning - {{ alert.message }}</div>{% endfor %}
+{% if case.audit_status == 'REJECTED' %}<div class="alert danger"><strong>The financial audit was rejected:</strong> {{ case.audit_notes }} Reopen the case to correct it.</div>{% endif %}
+
+<nav class="subnav"><a href="#records">Clinical records</a><a href="#plan">Treatment plan</a><a href="#sessions">Sessions and actual costs</a><a href="#attachments">Images and documents</a><a href="#status">Complete case</a></nav>
+
+<div class="grid two">
+  <div class="stack">
+    <div class="card">
+      <h2>Diagnosis</h2>
+      {% if editable %}
+      <form method="post" action="{{ url_for('cases.update', case_id=case.case_id) }}">
+        {{ m.csrf() }}
+        <p><label for="title">Case title</label><input id="title" name="title" type="text" maxlength="150" required value="{{ case.title }}"></p>
+        <p><label for="diagnosis">Diagnosis</label><textarea id="diagnosis" name="diagnosis" required>{{ case.diagnosis or '' }}</textarea></p>
+        <button class="btn" type="submit">Save</button>
+      </form>
+      {% else %}<p style="white-space:pre-line">{{ case.diagnosis or '-' }}</p>{% endif %}
+    </div>
+
+    <div class="card" id="records">
+      <h2>{{ case.specialty_name }} clinical records</h2>
+      {% for record in records %}
+      <div class="record">
+        <p><strong>Visit {{ record.visit_date|dmy }}</strong> <span class="muted small">recorded by {{ record.recorded_by_name }}</span></p>
+        {{ m.clinical_values(record['values'], teeth) }}
+        <dl class="facts" style="margin-top:6px">
+          <dt>Clinical observations</dt><dd class="pre">{{ record.observations }}</dd>
+          {% if record.notes %}<dt>Doctor's notes</dt><dd class="pre">{{ record.notes }}</dd>{% endif %}
+        </dl>
+      </div>
+      {% else %}<p class="empty">No clinical records yet.</p>{% endfor %}
+      {% if editable %}
+      <details class="add"><summary>Add a clinical record for a new visit</summary>
+        <form method="post" action="{{ url_for('cases.add_record', case_id=case.case_id) }}">
+          {{ m.csrf() }}
+          <div class="form-grid">
+            <div><label for="visit_date">Visit date <span class="req">*</span></label>
+              <input id="visit_date" name="visit_date" type="date" required max="{{ today.isoformat() }}" value="{{ today.isoformat() }}"></div>
+            <div></div>
+            {{ m.clinical_fields(fields, {}, selected, teeth) }}
+            <div class="wide"><label for="observations">Clinical observations <span class="req">*</span></label><textarea id="observations" name="observations" required></textarea></div>
+            <div class="wide"><label for="notes">Doctor's notes</label><textarea id="notes" name="notes"></textarea></div>
+          </div>
+          <div class="form-actions"><button class="btn" type="submit">Add record</button></div>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+
+    <div class="card" id="attachments">
+      <h2>Images and documents</h2>
+      {% if attachments %}
+      <div class="thumbs">
+        {% for a in attachments %}
+        <div class="thumb">
+          <a href="{{ url_for('cases.attachment', attachment_id=a.attachment_id) }}" target="_blank" rel="noopener">
+            {% if a.mime_type.startswith('image/') %}<img src="{{ url_for('cases.attachment', attachment_id=a.attachment_id) }}" alt="{{ a.description }}">
+            {% else %}<div class="file">{{ a.original_name.rsplit('.', 1)[-1]|upper }}</div>{% endif %}
+          </a>
+          <div class="meta"><strong>{{ a.description }}</strong><br>
+            <span class="muted">{{ a.category|label }} &middot; {{ a.uploaded_at|dmy }}<br>{{ a.uploaded_by_name }}<br>{{ a.original_name }} ({{ (a.size_bytes / 1024)|round(1) }} KB)</span></div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}<p class="empty">No files attached.</p>{% endif %}
+      {% if holds_lock and case.status != 'CANCELLED' %}
+      <details class="add"><summary>Attach an image or document</summary>
+        <form method="post" enctype="multipart/form-data" action="{{ url_for('cases.upload', case_id=case.case_id) }}">
+          {{ m.csrf() }}
+          <div class="form-grid">
+            <div><label for="file">File <span class="req">*</span></label><input id="file" name="file" type="file" required accept=".png,.jpg,.jpeg,.gif,.webp,.pdf,.txt,.doc,.docx"></div>
+            <div><label for="category">Category</label><select id="category" name="category">
+              {% for c in categories %}<option value="{{ c }}">{{ c|label }}</option>{% endfor %}</select></div>
+            <div class="wide"><label for="description">Description <span class="req">*</span></label><input id="description" name="description" type="text" maxlength="255" required></div>
+          </div>
+          <div class="form-actions"><button class="btn" type="submit">Upload</button><span class="muted small">Max 10 MB. Stored with date, description and your name.</span></div>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card" id="plan">
+      <h2>Treatment plan and estimate {{ m.badge(plan.approval_status) }}</h2>
+      {% if plan.summary %}<p>{{ plan.summary }}</p>{% endif %}
+      {% if plan.approval_status in ('APPROVED', 'REJECTED') %}
+        <p class="muted small">{{ plan.approval_status|label }} by {{ plan.decided_by_name }} on {{ plan.decided_at|dmyhm }}{% if plan.decision_notes %}: {{ plan.decision_notes }}{% endif %}</p>
+      {% endif %}
+      <table class="data">
+        <tr><th>Proposed procedure</th><th class="num">Sessions</th><th class="num">Estimated cost</th><th></th></tr>
+        {% for item in items %}
+        <tr>
+          <td>{{ item.procedure_name }}</td><td class="num">{{ item.sessions_planned }}</td><td class="num">{{ item.estimated_cost|money }}</td>
+          <td class="right">{% if editable %}
+            <details class="edit"><summary>Edit</summary>
+              <form method="post" action="{{ url_for('cases.update_item', item_id=item.item_id) }}" class="form-row">
+                {{ m.csrf() }}
+                <div style="flex:2"><label>Procedure</label><input name="procedure_name" type="text" maxlength="120" required value="{{ item.procedure_name }}"></div>
+                <div><label>Sessions</label><input name="sessions_planned" type="number" min="1" max="99" required value="{{ item.sessions_planned }}"></div>
+                <div><label>Estimate (€)</label><input name="estimated_cost" type="number" step="0.01" min="0" required value="{{ item.estimated_cost }}"></div>
+                <div class="fit"><button class="btn small" type="submit">Save</button></div>
+              </form>
+              <form method="post" action="{{ url_for('cases.delete_item', item_id=item.item_id) }}" onsubmit="return confirm('Remove this procedure from the plan?')" style="margin-top:8px">
+                {{ m.csrf() }}<button class="btn danger small" type="submit">Remove</button></form>
+            </details>{% endif %}</td>
+        </tr>
+        {% else %}<tr><td colspan="4" class="empty">No procedures proposed yet.</td></tr>{% endfor %}
+        <tfoot><tr><td>Total estimate</td><td class="num">{{ money.sessions_planned }}</td><td class="num">{{ money.estimated_cost|money }}</td><td></td></tr></tfoot>
+      </table>
+      {% if editable %}
+      <details class="add" {{ 'open' if not items else '' }}><summary>Add a proposed procedure</summary>
+        <form method="post" action="{{ url_for('cases.add_item', case_id=case.case_id) }}" class="form-row">
+          {{ m.csrf() }}
+          <div style="flex:2"><label for="procedure_name">Procedure <span class="req">*</span></label><input id="procedure_name" name="procedure_name" type="text" maxlength="120" required></div>
+          <div><label for="sessions_planned">Sessions</label><input id="sessions_planned" name="sessions_planned" type="number" min="1" max="99" value="1" required></div>
+          <div><label for="estimated_cost">Estimate (€) <span class="req">*</span></label><input id="estimated_cost" name="estimated_cost" type="number" step="0.01" min="0" required></div>
+          <div class="fit"><button class="btn" type="submit">Add</button></div>
+        </form>
+      </details>
+      {% if plan.approval_status in ('DRAFT', 'REJECTED') and items %}
+      <form method="post" action="{{ url_for('cases.propose_plan', case_id=case.case_id) }}" style="margin-top:12px">
+        {{ m.csrf() }}<button class="btn" type="submit">Propose plan for approval</button></form>
+      {% endif %}
+      {% endif %}
+    </div>
+
+    <div class="card" id="sessions">
+      <h2>Treatment sessions and actual costs</h2>
+      <p class="muted small">{{ money.sessions_delivered }} of {{ money.sessions_planned }} planned sessions delivered.</p>
+      <table class="data">
+        <tr><th>Date</th><th>Procedure and progress</th><th class="num">Actual cost</th><th></th></tr>
+        {% for s in sessions %}
+        <tr>
+          <td class="nowrap">{{ s.session_date|dmy }}</td>
+          <td>{{ s.procedure_performed }}{% if s.progress_notes %}<br><span class="muted small">{{ s.progress_notes }}</span>{% endif %}</td>
+          <td class="num">{{ s.actual_cost|money }}</td>
+          <td class="right">{% if editable %}
+            <details class="edit"><summary>Edit</summary>
+              <form method="post" action="{{ url_for('cases.update_session', session_id=s.session_id) }}">
+                {{ m.csrf() }}
+                <div class="form-grid">
+                  <div><label>Date</label><input name="session_date" type="date" required max="{{ today.isoformat() }}" value="{{ s.session_date.isoformat() }}"></div>
+                  <div><label>Actual cost (€)</label><input name="actual_cost" type="number" step="0.01" min="0" required value="{{ s.actual_cost }}"></div>
+                  <div class="wide"><label>Procedure performed</label><input name="procedure_performed" type="text" maxlength="120" required value="{{ s.procedure_performed }}"></div>
+                  <div class="wide"><label>Progress notes</label><textarea name="progress_notes">{{ s.progress_notes or '' }}</textarea></div>
+                </div>
+                <div class="form-actions"><button class="btn small" type="submit">Save</button></div>
+              </form>
+              <form method="post" action="{{ url_for('cases.delete_session', session_id=s.session_id) }}" onsubmit="return confirm('Remove this session?')" style="margin-top:8px">
+                {{ m.csrf() }}<button class="btn danger small" type="submit">Remove</button></form>
+            </details>{% endif %}</td>
+        </tr>
+        {% else %}<tr><td colspan="4" class="empty">No sessions recorded yet.</td></tr>{% endfor %}
+        <tfoot><tr><td colspan="2">Total actual cost</td><td class="num">{{ money.actual_cost|money }}</td><td></td></tr></tfoot>
+      </table>
+      {% if editable %}
+      <details class="add"><summary>Record a delivered session</summary>
+        <form method="post" action="{{ url_for('cases.add_session', case_id=case.case_id) }}">
+          {{ m.csrf() }}
+          <div class="form-grid">
+            <div><label for="session_date">Date <span class="req">*</span></label><input id="session_date" name="session_date" type="date" required max="{{ today.isoformat() }}" value="{{ today.isoformat() }}"></div>
+            <div><label for="actual_cost">Actual cost (€) <span class="req">*</span></label><input id="actual_cost" name="actual_cost" type="number" step="0.01" min="0" required></div>
+            <div><label for="procedure_performed">Procedure performed <span class="req">*</span></label><input id="procedure_performed" name="procedure_performed" type="text" maxlength="120" required></div>
+            <div><label for="plan_item_id">Part of planned procedure</label><select id="plan_item_id" name="plan_item_id">
+              <option value="">Not in the plan</option>{% for item in items %}<option value="{{ item.item_id }}">{{ item.procedure_name }}</option>{% endfor %}</select></div>
+            <div class="wide"><label for="progress_notes">Progress notes</label><textarea id="progress_notes" name="progress_notes"></textarea></div>
+          </div>
+          <div class="form-actions"><button class="btn" type="submit">Record session</button></div>
+        </form>
+      </details>
+      {% endif %}
+    </div>
+
+    <div class="card" id="status">
+      <h2>Costs and case status</h2>
+      {{ m.money_summary(money) }}
+      {% if case.variance_explanation %}<p style="margin-top:10px"><strong>Explanation of the difference:</strong> {{ case.variance_explanation }}</p>{% endif %}
+      {% if payment %}<p class="muted small">Specialist payment for this case: {{ payment.amount|money }} ({{ payment.status|label|lower }}).</p>{% endif %}
+
+      {% if editable and not sessions %}
+      <p class="muted small" style="margin-top:12px">Record at least one delivered session before completing the case.</p>
+      <form method="post" action="{{ url_for('cases.cancel', case_id=case.case_id) }}" onsubmit="return confirm('Cancel this case?')" style="margin-top:8px">
+        {{ m.csrf() }}<button class="btn danger small" type="submit">Cancel case</button></form>
+      {% elif editable %}
+      <form method="post" action="{{ url_for('cases.complete', case_id=case.case_id) }}" style="margin-top:12px">
+        {{ m.csrf() }}
+        <label for="variance_explanation">Explanation of the difference between estimate and actual cost
+          {% if money.variance != 0 %}<span class="req">* (difference: {{ money.variance|money }})</span>{% endif %}</label>
+        <textarea id="variance_explanation" name="variance_explanation" {{ 'required' if money.variance != 0 and money.sessions_delivered else '' }}>{{ case.variance_explanation or '' }}</textarea>
+        <div class="form-actions">
+          <button class="btn" type="submit">Mark case as completed and submit for audit</button>
+        </div>
+      </form>
+      {% elif holds_lock and case.status == 'COMPLETED' and case.audit_status in ('PENDING', 'REJECTED') %}
+      <form method="post" action="{{ url_for('cases.reopen', case_id=case.case_id) }}" style="margin-top:12px">
+        {{ m.csrf() }}<button class="btn secondary" type="submit">Reopen case</button>
+        <span class="muted small">Possible until the financial audit is approved.</span></form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

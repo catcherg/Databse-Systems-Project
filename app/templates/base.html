@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}{{ center_name }}{% endblock %} - Management System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+{% set ep = request.endpoint or '' %}
+{% macro nav(endpoint, text, prefix=None) -%}
+  <a href="{{ url_for(endpoint) }}" class="{{ 'active' if ep.startswith(prefix or endpoint) else '' }}">{{ text }}</a>
+{%- endmacro %}
+<div class="shell">
+  <aside class="sidebar">
+    <div class="brand">{{ center_name }}<small>Management System</small></div>
+    <nav>
+      {{ nav('main.dashboard', 'Dashboard') }}
+      {% if has_perm('patient.view') %}{{ nav('patients.index', 'Patients', 'patients.') }}{% endif %}
+      {% if has_perm('appointment.view') %}{{ nav('appointments.index', 'Appointments', 'appointments.index') }}{% endif %}
+      {% if has_perm('reminder.manage') %}{{ nav('appointments.reminder_centre', 'Reminders') }}{% endif %}
+      {% if has_perm('finance.view', 'budget.approve', 'payment.calculate', 'payment.approve', 'payment.rules') %}
+        <div class="group">Finance</div>
+        {% if has_perm('finance.view', 'budget.approve') %}{{ nav('finance.index', 'Budgets and balances') }}{% endif %}
+        {% if has_perm('finance.view', 'payment.calculate', 'payment.approve') %}{{ nav('finance.payments', 'Specialist payments') }}{% endif %}
+        {% if has_perm('payment.rules') %}{{ nav('finance.rules', 'Payment rules') }}{% endif %}
+      {% endif %}
+      {% if has_perm('report.view') %}{{ nav('reports.index', 'Reports', 'reports.') }}{% endif %}
+      {% if has_perm('org.manage', 'user.manage', 'role.manage', 'setting.manage', 'lock.override', 'audit.view') %}
+        <div class="group">Administration</div>
+        {% if has_perm('org.manage') %}{{ nav('admin.organisation', 'Departments and staff') }}{% endif %}
+        {% if has_perm('user.manage') %}{{ nav('admin.users', 'Users') }}{% endif %}
+        {% if has_perm('role.manage') %}{{ nav('admin.roles', 'Roles and permissions') }}{% endif %}
+        {% if has_perm('setting.manage') %}{{ nav('admin.settings', 'Settings') }}{% endif %}
+        {% if has_perm('lock.override') %}{{ nav('admin.lock_list', 'Record locks') }}{% endif %}
+        {% if has_perm('audit.view') %}{{ nav('admin.audit_log', 'Audit trail') }}{% endif %}
+      {% endif %}
+    </nav>
+  </aside>
+  <div class="main">
+    <header class="topbar">
+      {% if has_perm('patient.view') %}
+      <form class="search" action="{{ url_for('patients.index') }}" method="get">
+        <input type="search" name="q" placeholder="Search patients by name, ID, phone or email" aria-label="Search patients">
+      </form>
+      {% endif %}
+      <div class="who">
+        <strong>{{ current_user.full_name }}</strong>
+        <span class="muted">{{ current_user.role_name }}{% if current_user.specialty_name %} - {{ current_user.specialty_name }}{% endif %}</span>
+      </div>
+      <form action="{{ url_for('auth.logout') }}" method="post">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button class="btn secondary small" type="submit">Sign out</button>
+      </form>
+    </header>
+    <main class="content">
+      {% with messages = get_flashed_messages(with_categories=true) %}
+        {% for category, message in messages %}
+          <div class="alert {{ category }}" role="alert">{{ message }}</div>
+        {% endfor %}
+      {% endwith %}
+      {% block content %}{% endblock %}
+    </main>
+  </div>
+</div>
+<script>
+  // Shows how long an editing lock has left. Display only: the lock itself
+  // is enforced on the server and in the database.
+  document.querySelectorAll('[data-seconds-left]').forEach(function (node) {
+    var left = parseInt(node.getAttribute('data-seconds-left'), 10);
+    function tick() {
+      if (left <= 0) { node.textContent = 'expired'; return; }
+      var m = Math.floor(left / 60), s = left % 60;
+      node.textContent = m + ':' + (s < 10 ? '0' : '') + s;
+      left -= 1; setTimeout(tick, 1000);
+    }
+    tick();
+  });
+</script>
+</body>
+</html>

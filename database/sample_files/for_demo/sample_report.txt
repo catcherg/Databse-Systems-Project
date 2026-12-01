@@ -1,0 +1,3 @@
+Sample clinical report (fictional).
+
+Use this file to demonstrate attaching a document to a case.

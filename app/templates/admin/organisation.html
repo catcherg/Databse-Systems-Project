@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Departments and staff{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Departments, specialties and specialists</h1></div></div>
+<div class="grid two">
+  <div class="card">
+    <h2>Departments</h2>
+    <table class="data"><tr><th>Department</th><th>Description</th></tr>
+      {% for d in departments %}<tr><td>{{ d.name }}</td><td>{{ d.description or '-' }}</td></tr>{% endfor %}</table>
+    <details class="add"><summary>Add a department</summary>
+      <form method="post" action="{{ url_for('admin.add_department') }}" class="form-row">{{ m.csrf() }}
+        <div><label for="dep_name">Name</label><input id="dep_name" name="name" type="text" maxlength="80" required></div>
+        <div><label for="dep_desc">Description</label><input id="dep_desc" name="description" type="text" maxlength="255"></div>
+        <div class="fit"><button class="btn" type="submit">Add</button></div></form></details>
+  </div>
+  <div class="card">
+    <h2>Rooms</h2>
+    <table class="data"><tr><th>Room</th><th>Department</th></tr>
+      {% for r in rooms %}<tr><td>{{ r.name }}</td><td>{{ r.department_name or '-' }}</td></tr>{% endfor %}</table>
+    <details class="add"><summary>Add a room</summary>
+      <form method="post" action="{{ url_for('admin.add_room') }}" class="form-row">{{ m.csrf() }}
+        <div><label for="room_name">Name</label><input id="room_name" name="name" type="text" maxlength="60" required></div>
+        <div><label for="room_dep">Department</label><select id="room_dep" name="department_id"><option value="">Shared</option>{% for d in departments %}<option value="{{ d.department_id }}">{{ d.name }}</option>{% endfor %}</select></div>
+        <div class="fit"><button class="btn" type="submit">Add</button></div></form></details>
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h2>Specialties and their clinical forms</h2>
+  <table class="data">
+    <tr><th>Specialty</th><th>Department</th><th>Case ID prefix</th><th class="num">Form fields</th><th class="num">Specialists</th><th></th></tr>
+    {% for s in specialties %}
+    <tr><td>{{ s.name }}<br><span class="muted small">{{ s.description or '' }}</span></td><td>{{ s.department_name }}</td><td>{{ s.code_prefix }}-001</td>
+      <td class="num">{{ s.field_count }}</td><td class="num">{{ s.specialist_count }}</td>
+      <td class="right"><a class="btn secondary small" href="{{ url_for('admin.specialty', specialty_id=s.specialty_id) }}">Clinical form</a></td></tr>
+    {% endfor %}
+  </table>
+  <details class="add"><summary>Add a specialty</summary>
+    <form method="post" action="{{ url_for('admin.add_specialty') }}" class="form-row">{{ m.csrf() }}
+      <div><label for="sp_name">Name</label><input id="sp_name" name="name" type="text" maxlength="80" required placeholder="Dermatology"></div>
+      <div><label for="sp_dep">Department</label><select id="sp_dep" name="department_id" required>{% for d in departments %}<option value="{{ d.department_id }}">{{ d.name }}</option>{% endfor %}</select></div>
+      <div><label for="sp_prefix">Case ID prefix (3 letters)</label><input id="sp_prefix" name="code_prefix" type="text" maxlength="3" minlength="3" required placeholder="DER"></div>
+      <div><label for="sp_desc">Description</label><input id="sp_desc" name="description" type="text" maxlength="255"></div>
+      <div class="fit"><button class="btn" type="submit">Add</button></div></form>
+    <p class="muted small">A new specialty gets its own clinical form without any change to the database structure.</p></details>
+</div>
+
+<div class="card">
+  <h2>Specialists</h2>
+  <table class="data">
+    <tr><th>Specialist</th><th>Specialty</th><th>License number</th><th>Phone</th><th>Payment rule</th><th></th></tr>
+    {% for s in specialists %}
+    <tr><td>{{ s.full_name }}{% if not s.is_active %} <span class="badge danger">Inactive</span>{% endif %}<br><span class="muted small">{{ s.email }}</span></td>
+      <td>{{ s.specialty_name }}<br><span class="muted small">{{ s.department_name }}</span></td><td>{{ s.license_number }}</td><td>{{ s.phone or '-' }}</td><td>{{ s.rule_name }}</td>
+      <td class="right"><details class="edit"><summary>Edit</summary>
+        <form method="post" action="{{ url_for('admin.update_specialist', specialist_id=s.specialist_id) }}" class="form-row">{{ m.csrf() }}
+          <div><label>License number</label><input name="license_number" type="text" maxlength="40" required value="{{ s.license_number }}"></div>
+          <div><label>Phone</label><input name="phone" type="text" maxlength="30" value="{{ s.phone or '' }}"></div>
+          <div class="fit"><button class="btn small" type="submit">Save</button></div></form></details></td></tr>
+    {% endfor %}
+  </table>
+  <p class="muted small" style="margin-top:8px">A specialist is a user account with the Specialist role. The system administrator creates the account under Users; finance assigns the payment rule.</p>
+</div>
+{% endblock %}

@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Payment rules{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Specialist payment rules</h1>
+  <p class="muted">A rule is either a percentage of the approved case amount or a fixed fee per delivered session. Changing a rule affects future calculations only.</p></div></div>
+
+<div class="card">
+  <h2>Rules</h2>
+  <table class="data">
+    <tr><th>Rule</th><th>Type</th><th class="num">Value</th><th class="num">Specialists</th><th>Active</th><th></th></tr>
+    {% for r in rules %}
+    <tr><td>{{ r.name }}</td><td>{{ 'Percentage of eligible amount' if r.rule_type == 'PERCENTAGE' else 'Fixed fee per session' }}</td>
+      <td class="num">{% if r.rule_type == 'PERCENTAGE' %}{{ '%g'|format(r.rate_percent|float) }}%{% else %}{{ r.fixed_fee|money }}{% endif %}</td>
+      <td class="num">{{ r.specialists }}</td><td>{% if r.is_active %}<span class="badge ok">Yes</span>{% else %}<span class="badge">No</span>{% endif %}</td>
+      <td class="right"><details class="edit"><summary>Edit</summary>
+        <form method="post" action="{{ url_for('finance.update_rule', rule_id=r.rule_id) }}" class="form-row">{{ m.csrf() }}
+          <div style="flex:2"><label>Name</label><input name="name" type="text" maxlength="80" required value="{{ r.name }}"></div>
+          <div><label>Type</label><select name="rule_type"><option value="PERCENTAGE" {{ 'selected' if r.rule_type == 'PERCENTAGE' else '' }}>Percentage</option><option value="FIXED_PER_PROCEDURE" {{ 'selected' if r.rule_type != 'PERCENTAGE' else '' }}>Fixed fee per session</option></select></div>
+          <div><label>Value (% or €)</label><input name="value" type="number" step="0.01" min="0" required value="{{ r.rate_percent if r.rule_type == 'PERCENTAGE' else r.fixed_fee }}"></div>
+          <div class="fit"><label class="check"><input type="checkbox" name="is_active" value="1" {{ 'checked' if r.is_active else '' }}> Active</label></div>
+          <div class="fit"><button class="btn small" type="submit">Save</button></div></form></details></td></tr>
+    {% endfor %}
+  </table>
+  <details class="add"><summary>Add a payment rule</summary>
+    <form method="post" action="{{ url_for('finance.add_rule') }}" class="form-row">{{ m.csrf() }}
+      <div style="flex:2"><label for="name">Name</label><input id="name" name="name" type="text" maxlength="80" required placeholder="For example: 55% of eligible case amount"></div>
+      <div><label for="rule_type">Type</label><select id="rule_type" name="rule_type"><option value="PERCENTAGE">Percentage</option><option value="FIXED_PER_PROCEDURE">Fixed fee per session</option></select></div>
+      <div><label for="value">Value (% or €)</label><input id="value" name="value" type="number" step="0.01" min="0" required></div>
+      <div class="fit"><button class="btn" type="submit">Add rule</button></div></form>
+  </details>
+</div>
+
+<div class="card" style="max-width:760px">
+  <h2>Rule assigned to each specialist</h2>
+  <table class="data">
+    <tr><th>Specialist</th><th>Specialty</th><th>Payment rule</th></tr>
+    {% for s in specialists %}
+    <tr><td>{{ s.full_name }}</td><td>{{ s.specialty_name }}</td>
+      <td><form method="post" action="{{ url_for('finance.assign_rule') }}" class="form-row">{{ m.csrf() }}<input type="hidden" name="specialist_id" value="{{ s.specialist_id }}">
+        <div><select name="rule_id" aria-label="Payment rule for {{ s.full_name }}">{% for r in rules if r.is_active or r.rule_id == s.payment_rule_id %}<option value="{{ r.rule_id }}" {{ 'selected' if r.rule_id == s.payment_rule_id else '' }}>{{ r.name }}</option>{% endfor %}</select></div>
+        <div class="fit"><button class="btn secondary small" type="submit">Assign</button></div></form></td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% endblock %}

@@ -1,0 +1,150 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% import "patients/_fields.html" as f with context %}
+{% block title %}{{ patient.first_name }} {{ patient.last_name }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ url_for('patients.index') }}">Patients</a> / {{ patient.patient_code }}</div>
+<div class="page-head">
+  <div>
+    <h1>{{ patient.first_name }} {{ patient.last_name }}</h1>
+    <p class="muted">{{ patient.patient_code }} &middot; born {{ patient.date_of_birth|dmy }} &middot; registered {{ patient.registration_date|dmy }}</p>
+  </div>
+  <div class="actions">
+    {% if has_perm('appointment.manage') %}<a class="btn secondary" href="{{ url_for('appointments.new', patient_id=patient.patient_id) }}">New appointment</a>{% endif %}
+    {% if has_perm('case.clinical') and current_user.specialist_id and holds_lock %}
+      <a class="btn" href="{{ url_for('cases.new', patient_id=patient.patient_id) }}">New {{ current_user.specialty_name|lower }} case</a>
+    {% endif %}
+  </div>
+</div>
+
+{{ m.lock_banner(patient.patient_id, lock, holds_lock, can_edit, url_for('patients.view', patient_id=patient.patient_id), waiting) }}
+
+<div class="grid two">
+  <div class="stack">
+    {# ---------------- shared patient record ---------------- #}
+    <div class="card">
+      <h2>Patient record</h2>
+      {% if holds_lock and has_perm('patient.edit', 'patient.medical') %}
+        <form method="post" action="{{ url_for('patients.save', patient_id=patient.patient_id) }}">
+          {{ m.csrf() }}
+          <input type="hidden" name="row_version" value="{{ patient.row_version }}">
+          <div class="form-grid">
+            {{ f.personal(patient, has_perm('patient.edit')) }}
+            {% if has_perm('patient.medical') %}{{ f.medical(patient, True) }}{% endif %}
+          </div>
+          {% if not has_perm('patient.edit') %}<p class="muted small" style="margin-top:8px">Personal and contact details are maintained by reception.</p>{% endif %}
+          <div class="form-actions"><button class="btn" type="submit">Save changes</button></div>
+        </form>
+      {% else %}
+        <dl class="facts">
+          <dt>Patient ID</dt><dd>{{ patient.patient_code }}</dd>
+          <dt>Phone</dt><dd>{{ patient.phone }}</dd>
+          <dt>Email</dt><dd>{{ patient.email or '-' }}</dd>
+          <dt>Address</dt><dd>{{ patient.address or '-' }}</dd>
+          <dt>Emergency contact</dt><dd>{{ patient.emergency_contact_name or '-' }}{% if patient.emergency_contact_phone %} ({{ patient.emergency_contact_phone }}){% endif %}</dd>
+          {% if has_perm('patient.medical') %}
+          <dt>Allergies</dt><dd>{{ patient.allergies or '-' }}</dd>
+          <dt>General medical information</dt><dd class="pre">{{ patient.medical_notes or '-' }}</dd>
+          {% endif %}
+        </dl>
+      {% endif %}
+    </div>
+
+    {# ---------------- appointments ---------------- #}
+    {% if appointments is defined %}
+    <div class="card">
+      <h2>Appointments</h2>
+      {% if appointments %}
+      <table class="data">
+        <tr><th>When</th><th>Specialist</th><th>Type</th><th>Status</th></tr>
+        {% for a in appointments %}
+        <tr><td class="nowrap">{{ a.start_at|dmyhm }}<br><span class="muted small">{{ a.appointment_code }}</span></td>
+            <td>{{ a.specialist_name }}<br><span class="muted small">{{ a.department_name }}</span></td>
+            <td>{{ a.appointment_type }}</td><td>{{ m.badge(a.status) }}</td></tr>
+        {% endfor %}
+      </table>
+      {% else %}<p class="empty">No appointments yet.</p>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    {# ---------------- cases ---------------- #}
+    {% for heading, cases in (('Active cases', active_cases), ('Completed and closed cases', closed_cases)) %}
+    <div class="card">
+      <h2>{{ heading }}</h2>
+      {% if cases %}
+      <table class="data">
+        <tr><th>Case</th><th>Specialist</th><th>Status</th>{% if has_perm('budget.view') %}<th class="num">Estimate</th><th class="num">Actual</th>{% endif %}</tr>
+        {% for c in cases %}
+        <tr>
+          <td>
+            {% if c.own %}<a href="{{ url_for('cases.view', case_id=c.case_id) }}">{{ c.case_code }}</a><br><span class="muted small">{{ c.title }}</span>
+            {% elif has_perm('finance.view', 'budget.approve') %}<a href="{{ url_for('finance.case', case_id=c.case_id) }}">{{ c.case_code }}</a>
+            {% else %}{{ c.case_code }}{% endif %}
+            <br><span class="muted small">Opened {{ c.opened_date|dmy }}</span>
+          </td>
+          <td>{{ c.specialist_name }}<br><span class="muted small">{{ c.department_name }}</span></td>
+          <td>{{ m.badge(c.status) }}{% if c.audit_status != 'NOT_SUBMITTED' %}<br><span class="muted small">Audit: {{ c.audit_status|label }}</span>{% endif %}</td>
+          {% if has_perm('budget.view') %}<td class="num">{{ c.estimated_cost|money }}</td><td class="num">{{ c.actual_cost|money }}</td>{% endif %}
+        </tr>
+        {% endfor %}
+      </table>
+      {% else %}<p class="empty">None.</p>{% endif %}
+      {% if loop.first and has_perm('case.clinical') and not holds_lock %}
+        <p class="muted small" style="margin-top:10px">Open the record for editing to create a case. Clinical details of a case are visible only to its responsible specialist.</p>
+      {% endif %}
+    </div>
+    {% endfor %}
+
+    {# ---------------- consolidated financial summary (Appendix E) ---------------- #}
+    {% if summary is defined %}
+    <div class="card" id="finance">
+      <h2>Budget and financial summary</h2>
+      {% for alert in alerts %}<div class="alert {{ alert.level }}">{{ alert.message }}</div>{% endfor %}
+      {% if by_department %}
+      <table class="data">
+        <tr><th>Department</th><th class="num">Estimated cost</th><th class="num">Actual cost</th></tr>
+        {% for d in by_department %}<tr><td>{{ d.department_name }}</td><td class="num">{{ d.estimated_cost|money }}</td><td class="num">{{ d.actual_cost|money }}</td></tr>{% endfor %}
+        <tfoot><tr><td>Total</td><td class="num">{{ summary.total_estimated|money }}</td><td class="num">{{ summary.total_actual|money }}</td></tr></tfoot>
+      </table>
+      {% endif %}
+      <table class="data" style="margin-top:10px">
+        <tr><td>Patient budget{% if budget %} <span class="small">{{ m.badge(budget.status) }}</span>{% endif %}</td><td class="num">{{ summary.budget|money }}</td></tr>
+        <tr><td>Total actual costs</td><td class="num">{{ summary.total_actual|money }}</td></tr>
+        <tr><td>Remaining budget</td><td class="num">{{ summary.remaining_budget|money }}</td></tr>
+        <tr><td>Total invoiced</td><td class="num">{{ summary.total_invoiced|money }}</td></tr>
+        <tr><td>Total amount paid</td><td class="num">{{ summary.total_paid|money }}</td></tr>
+        <tr><td><strong>Outstanding balance</strong></td><td class="num"><strong>{{ summary.total_outstanding|money }}</strong></td></tr>
+      </table>
+      {% if summary.budget is not none and summary.budget > 0 %}
+        {% set used = (summary.total_actual / summary.budget * 100)|round|int %}
+        <div class="bar" title="{{ used }}% of budget used"><i class="{{ 'over' if used > 100 else '' }}" style="width:{{ [used, 100]|min }}%"></i></div>
+        <p class="muted small">{{ used }}% of the budget used by actual costs.</p>
+      {% endif %}
+
+      {% if budget and budget.status == 'PENDING' and has_perm('budget.approve') %}
+      <form method="post" action="{{ url_for('finance.decide_budget', budget_id=budget.budget_id) }}" class="form-row" style="margin-top:10px">
+        {{ m.csrf() }}
+        <div><label for="approved_amount">Approve patient budget (allocated {{ budget.allocated_amount|money }})</label>
+          <input id="approved_amount" name="approved_amount" type="number" step="0.01" min="0" max="{{ budget.allocated_amount }}" value="{{ budget.allocated_amount }}"></div>
+        <div class="fit"><button class="btn" name="decision" value="APPROVED" type="submit">Approve</button>
+          <button class="btn danger" name="decision" value="REJECTED" type="submit">Reject</button></div>
+      </form>
+      {% endif %}
+      {% if has_perm('budget.manage') %}
+      <details class="add"><summary>{{ 'Change' if budget else 'Record' }} the patient budget</summary>
+        <form method="post" action="{{ url_for('finance.set_budget') }}" class="form-row">
+          {{ m.csrf() }}<input type="hidden" name="patient_id" value="{{ patient.patient_id }}">
+          <div><label for="allocated_amount">Allocated budget (€)</label><input id="allocated_amount" name="allocated_amount" type="number" step="0.01" min="0" required></div>
+          <div><label for="budget_notes">Notes</label><input id="budget_notes" name="notes" type="text" maxlength="255"></div>
+          <div class="fit"><button class="btn" type="submit">Save budget</button></div>
+        </form>
+        <p class="muted small">A new budget replaces the current one and needs approval. The previous budget is kept in the history.</p>
+      </details>
+      {% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

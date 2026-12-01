@@ -1,0 +1,25 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Audit trail{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Audit trail</h1>
+  <p class="muted">Who changed what and when. Financial entries are written by database triggers; the log cannot be edited or deleted. Showing the latest {{ rows|length }} entries.</p></div></div>
+<form method="get" class="card form-row">
+  <div><label for="entity">Record type</label><select id="entity" name="entity"><option value="">All</option>{% for e in entities %}<option value="{{ e }}" {{ 'selected' if e == entity else '' }}>{{ e|label }}</option>{% endfor %}</select></div>
+  <div><label for="user_id">User</label><select id="user_id" name="user_id"><option value="">All</option>{% for u in users %}<option value="{{ u.user_id }}" {{ 'selected' if u.user_id == user_id else '' }}>{{ u.full_name }}</option>{% endfor %}</select></div>
+  <div><label for="case">Case ID</label><input id="case" name="case" type="text" value="{{ case_code }}" placeholder="DEN-001"></div>
+  <div><label for="date">Day</label><input id="date" name="date" type="date" value="{{ day.isoformat() if day else '' }}"></div>
+  <div class="fit"><button class="btn secondary" type="submit">Filter</button></div>
+</form>
+<div class="card">
+  <div class="table-wrap"><table class="data">
+    <tr><th>Audit ID</th><th>When</th><th>User</th><th>Record</th><th>Action</th><th>Patient / case</th><th>Previous value</th><th>New value</th></tr>
+    {% for a in rows %}
+    <tr><td class="nowrap">AUD-{{ '%03d'|format(a.audit_id) }}</td><td class="nowrap">{{ a.created_at|dmyhm }}</td><td>{{ a.user_name or 'System' }}</td>
+      <td>{{ a.entity|label }}{% if a.entity_id %} #{{ a.entity_id }}{% endif %}</td><td>{{ a.action|label }}</td>
+      <td class="nowrap">{{ a.patient_code or '' }} {{ a.case_code or '' }}</td>
+      <td>{{ m.kv(a.old_value) }}</td><td>{{ m.kv(a.new_value) }}</td></tr>
+    {% else %}<tr><td colspan="8" class="empty">No entries match these filters.</td></tr>{% endfor %}
+  </table></div>
+</div>
+{% endblock %}

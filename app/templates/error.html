@@ -1,0 +1,18 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>{{ title }} - Medical Center Management System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+<div class="login-wrap">
+  <div class="login">
+    <h1>{{ title }}</h1>
+    <p class="muted">Error {{ code }}</p>
+    <p>{{ message }}</p>
+    <p><a class="btn secondary" href="{{ url_for('main.dashboard') }}">Back to the dashboard</a></p>
+  </div>
+</div>
+</body>
+</html>

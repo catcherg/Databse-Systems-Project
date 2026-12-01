@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in - Medical Center Management System</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
+</head>
+<body>
+<div class="login-wrap">
+  <form class="login" method="post" action="{{ url_for('auth.login') }}" autocomplete="off">
+    <h1>Medical Center</h1>
+    <p class="muted">Management System - sign in</p>
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for category, message in messages %}<div class="alert {{ category }}">{{ message }}</div>{% endfor %}
+    {% endwith %}
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="next" value="{{ next }}">
+    <p><label for="username">Username</label>
+      <input id="username" name="username" type="text" required autofocus></p>
+    <p><label for="password">Password</label>
+      <input id="password" name="password" type="password" required></p>
+    <button class="btn" type="submit" style="width:100%">Sign in</button>
+    <div class="demo">
+      Demo accounts (password <code>demo1234</code>):<br>
+      <code>reception</code> <code>brown</code> <code>wilson</code> <code>garcia</code>
+      <code>clark</code> <code>finance</code> <code>admin</code>
+    </div>
+  </form>
+</div>
+</body>
+</html>

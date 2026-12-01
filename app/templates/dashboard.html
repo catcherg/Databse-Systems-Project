@@ -1,0 +1,126 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><h1>Dashboard</h1><p class="muted">{{ today.strftime('%A %d %B %Y') }}</p></div>
+  <div class="actions">
+    {% if has_perm('patient.create') %}<a class="btn" href="{{ url_for('patients.new') }}">Register patient</a>{% endif %}
+    {% if has_perm('appointment.manage') %}<a class="btn secondary" href="{{ url_for('appointments.new') }}">New appointment</a>{% endif %}
+  </div>
+</div>
+
+<div class="grid four" style="margin-bottom:16px">
+  <div class="card stat"><div class="value">{{ indicators.patients }}</div><div class="name">Registered patients</div></div>
+  <div class="card stat"><div class="value">{{ indicators.appointments_today }}</div><div class="name">Today's appointments</div></div>
+  <div class="card stat"><div class="value">{{ indicators.active_cases }}</div><div class="name">Active cases</div></div>
+  {% if has_perm('budget.view', 'finance.view') %}
+  <div class="card stat"><div class="value">{{ indicators.outstanding|money }}</div><div class="name">Outstanding payments</div></div>
+  {% endif %}
+</div>
+
+{% if my_locks %}
+<div class="alert info">
+  You have {{ my_locks|length }} patient record(s) open for editing:
+  {% for item in my_locks %}<a href="{{ url_for('patients.view', patient_id=item.patient_id) }}">{{ item.patient_name }} ({{ item.patient_code }})</a>{% if not loop.last %}, {% endif %}{% endfor %}.
+  Close them when you finish so colleagues can edit.
+</div>
+{% endif %}
+
+<div class="grid two">
+  {% if has_perm('appointment.view') %}
+  <div class="card">
+    <h2>Today's schedule <span class="actions"><a href="{{ url_for('appointments.index') }}">Open calendar</a></span></h2>
+    {% if schedule %}
+    <table class="data">
+      <tr><th>Time</th><th>Patient</th><th>Specialist</th><th>Status</th></tr>
+      {% for a in schedule %}
+      <tr>
+        <td class="nowrap">{{ a.start_at|hm }}</td>
+        <td><a href="{{ url_for('patients.view', patient_id=a.patient_id) }}">{{ a.patient_name }}</a></td>
+        <td>{{ a.specialist_name }}<br><span class="muted small">{{ a.department_name }}</span></td>
+        <td>{{ m.badge(a.status) }}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="empty">No appointments today.</p>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if my_cases is defined %}
+  <div class="card">
+    <h2>My active cases</h2>
+    {% if my_cases %}
+    <table class="data">
+      <tr><th>Case</th><th>Patient</th><th>Status</th></tr>
+      {% for c in my_cases %}
+      <tr>
+        <td><a href="{{ url_for('cases.view', case_id=c.case_id) }}">{{ c.case_code }}</a><br><span class="muted small">{{ c.title }}</span></td>
+        <td><a href="{{ url_for('patients.view', patient_id=c.patient_id) }}">{{ c.patient_name }}</a></td>
+        <td>{{ m.badge(c.status) }}{% if c.audit_status == 'REJECTED' %} {{ m.badge('REJECTED') }}{% endif %}</td>
+      </tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="empty">You have no active cases. Open a patient record to create one.</p>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if alerts is defined %}
+  <div class="card">
+    <h2>Budget alerts</h2>
+    {% for alert in alerts %}
+      <div class="alert {{ alert.level }}" style="margin-bottom:8px">
+        <a href="{{ url_for('patients.view', patient_id=alert.patient_id) }}">{{ alert.patient_name }}</a> - {{ alert.message }}
+      </div>
+    {% else %}<p class="empty">All estimates and costs are within budget.</p>{% endfor %}
+  </div>
+  {% endif %}
+
+  {% if plans_to_approve is defined %}
+  <div class="card">
+    <h2>Waiting for approval</h2>
+    {% if plans_to_approve or budgets_to_approve %}
+    <table class="data">
+      <tr><th>Item</th><th>Patient</th><th class="num">Amount</th></tr>
+      {% for p in plans_to_approve %}
+      <tr><td><a href="{{ url_for('finance.case', case_id=p.case_id) }}">Treatment plan {{ p.case_code }}</a><br><span class="muted small">{{ p.specialty_name }}</span></td>
+          <td>{{ p.patient_name }}</td><td class="num">{{ p.estimated_cost|money }}</td></tr>
+      {% endfor %}
+      {% for b in budgets_to_approve %}
+      <tr><td>{% if b.case_id %}<a href="{{ url_for('finance.case', case_id=b.case_id) }}#budget">Case budget {{ b.case_code }}</a>
+              {% else %}<a href="{{ url_for('patients.view', patient_id=b.patient_id) }}#finance">Patient budget {{ b.patient_code }}</a>{% endif %}</td>
+          <td>{{ b.patient_name }}</td><td class="num">{{ b.allocated_amount|money }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="empty">Nothing is waiting for approval.</p>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if audit_queue is defined %}
+  <div class="card">
+    <h2>Audit queue <span class="actions muted">completed cases to audit</span></h2>
+    {% if audit_queue %}
+    <table class="data">
+      <tr><th>Case</th><th>Patient</th><th class="num">Estimate</th><th class="num">Actual</th><th class="num">Difference</th></tr>
+      {% for c in audit_queue %}
+      <tr><td><a href="{{ url_for('finance.case', case_id=c.case_id) }}#audit">{{ c.case_code }}</a></td><td>{{ c.patient_name }}</td>
+          <td class="num">{{ c.estimated_cost|money }}</td><td class="num">{{ c.actual_cost|money }}</td><td class="num">{{ c.variance|money }}</td></tr>
+      {% endfor %}
+    </table>
+    {% else %}<p class="empty">No cases are waiting for an audit.</p>{% endif %}
+  </div>
+  {% endif %}
+
+  {% if payments is defined %}
+  <div class="card">
+    <h2>Specialist payments <span class="actions"><a href="{{ url_for('finance.payments') }}">Open</a></span></h2>
+    <table class="data">
+      <tr><td>Approved cases waiting for calculation</td><td class="num">{{ payments.to_calculate }}</td></tr>
+      <tr><td>Calculated payments waiting for approval</td><td class="num">{{ payments.to_approve }}</td></tr>
+      <tr><td>Owed to specialists (not yet paid)</td><td class="num">{{ payments.amount_due|money }}</td></tr>
+      <tr><td>Paid to specialists</td><td class="num">{{ payments.amount_paid|money }}</td></tr>
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

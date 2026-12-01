@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}{{ 'Reschedule appointment' if appointment else 'New appointment' }}{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ url_for('appointments.index') }}">Appointments</a> / {{ appointment.appointment_code if appointment else 'New' }}</div>
+<div class="page-head"><div><h1>{{ 'Reschedule ' ~ appointment.appointment_code if appointment else 'New appointment' }}</h1>
+  <p class="muted">The department follows from the specialist. The system refuses a slot in which the specialist, the room or the patient is already booked.</p></div></div>
+
+{% set pid = form.get('patient_id')|string %}{% set sid = form.get('specialist_id')|string %}{% set rid = form.get('room_id')|string %}
+<form method="post" class="card" style="max-width:860px">
+  {{ m.csrf() }}
+  <div class="form-grid">
+    <div><label for="patient_id">Patient <span class="req">*</span></label>
+      <select id="patient_id" name="patient_id" required>
+        <option value="">Choose a patient...</option>
+        {% for p in patients %}<option value="{{ p.patient_id }}" {{ 'selected' if p.patient_id|string == pid else '' }}>{{ p.last_name }}, {{ p.first_name }} ({{ p.patient_code }})</option>{% endfor %}
+      </select></div>
+    <div><label for="specialist_id">Specialist and department <span class="req">*</span></label>
+      <select id="specialist_id" name="specialist_id" required>
+        <option value="">Choose a specialist...</option>
+        {% for s in specialists %}<option value="{{ s.specialist_id }}" {{ 'selected' if s.specialist_id|string == sid else '' }}>{{ s.full_name }} - {{ s.department_name }}</option>{% endfor %}
+      </select></div>
+    <div><label for="date">Date <span class="req">*</span></label>
+      <input id="date" name="date" type="date" required min="{{ today.isoformat() }}" value="{{ form.get('date', '') }}"></div>
+    <div><label for="time">Time <span class="req">*</span></label>
+      <input id="time" name="time" type="time" required step="300" value="{{ form.get('time', '') }}"></div>
+    <div><label for="duration_minutes">Duration (minutes) <span class="req">*</span></label>
+      <input id="duration_minutes" name="duration_minutes" type="number" min="5" max="480" step="5" required value="{{ form.get('duration_minutes', 30) }}"></div>
+    <div><label for="appointment_type">Appointment type</label>
+      <select id="appointment_type" name="appointment_type">
+        {% for t in types %}<option {{ 'selected' if form.get('appointment_type') == t else '' }}>{{ t }}</option>{% endfor %}</select></div>
+    <div><label for="room_id">Room</label>
+      <select id="room_id" name="room_id"><option value="">No room</option>
+        {% for r in rooms %}<option value="{{ r.room_id }}" {{ 'selected' if r.room_id|string == rid else '' }}>{{ r.name }}</option>{% endfor %}</select></div>
+    <div></div>
+    <div><label for="reminder_method">Reminder delivery method</label>
+      <select id="reminder_method" name="reminder_method">
+        {% for method in methods %}<option value="{{ method }}" {{ 'selected' if form.get('reminder_method', default_method) == method else '' }}>{{ 'No reminder' if method == 'NONE' else method|label }}</option>{% endfor %}</select></div>
+    <div><label for="reminder_hours_before">Send reminder (hours before)</label>
+      <input id="reminder_hours_before" name="reminder_hours_before" type="number" min="0" max="336" required value="{{ form.get('reminder_hours_before', default_hours) }}"></div>
+    <div class="wide"><label for="notes">Notes</label><input id="notes" name="notes" type="text" maxlength="255" value="{{ form.get('notes', '') }}"></div>
+  </div>
+  <div class="form-actions">
+    <button class="btn" type="submit">{{ 'Save changes' if appointment else 'Book appointment' }}</button>
+    <a href="{{ url_for('appointments.index') }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

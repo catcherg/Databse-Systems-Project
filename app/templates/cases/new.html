@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}New case{% endblock %}
+{% block content %}
+<div class="crumbs"><a href="{{ url_for('patients.index') }}">Patients</a> /
+  <a href="{{ url_for('patients.view', patient_id=patient.patient_id) }}">{{ patient.patient_code }}</a> / New case</div>
+<div class="page-head"><div>
+  <h1>New {{ current_user.specialty_name|lower }} case</h1>
+  <p class="muted">{{ patient.first_name }} {{ patient.last_name }} ({{ patient.patient_code }}) &middot; responsible specialist: {{ current_user.full_name }}.
+    The case ID is generated when you save.</p></div></div>
+
+<form method="post" class="card" style="max-width:900px">
+  {{ m.csrf() }}
+  <h2>Case</h2>
+  <div class="form-grid">
+    <div class="wide"><label for="title">Case title <span class="req">*</span></label>
+      <input id="title" name="title" type="text" maxlength="150" required value="{{ form.get('title', '') }}" placeholder="Short name for this course of treatment"></div>
+    <div class="wide"><label for="diagnosis">Diagnosis <span class="req">*</span></label>
+      <textarea id="diagnosis" name="diagnosis" required>{{ form.get('diagnosis', '') }}</textarea></div>
+  </div>
+
+  <h2 style="margin-top:20px">{{ current_user.specialty_name }} clinical record - first visit</h2>
+  <div class="form-grid">
+    <div><label for="visit_date">Visit date <span class="req">*</span></label>
+      <input id="visit_date" name="visit_date" type="date" required max="{{ today.isoformat() }}" value="{{ form.get('visit_date', today.isoformat()) }}"></div>
+    <div></div>
+    {{ m.clinical_fields(fields, form, selected, teeth) }}
+    <div class="wide"><label for="observations">Clinical observations <span class="req">*</span></label>
+      <textarea id="observations" name="observations" required>{{ form.get('observations', '') }}</textarea></div>
+    <div class="wide"><label for="notes">Doctor's notes</label>
+      <textarea id="notes" name="notes">{{ form.get('notes', '') }}</textarea></div>
+  </div>
+
+  <h2 style="margin-top:20px">Treatment plan</h2>
+  <div><label for="plan_summary">Plan summary</label>
+    <input id="plan_summary" name="plan_summary" type="text" maxlength="255" value="{{ form.get('plan_summary', '') }}" placeholder="For example: examination; restoration; follow-up"></div>
+  <p class="muted small" style="margin-top:6px">You add the individual procedures and their estimated costs on the next screen.</p>
+
+  <div class="form-actions">
+    <button class="btn" type="submit">Create case</button>
+    <a href="{{ url_for('patients.view', patient_id=patient.patient_id) }}">Cancel</a>
+  </div>
+</form>
+{% endblock %}

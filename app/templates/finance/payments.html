@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% import "_macros.html" as m %}
+{% block title %}Specialist payments{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>Specialist payments</h1>
+  <p class="muted">Payments are calculated only from cases that are completed and whose costs are approved, using each specialist's payment rule.</p></div>
+  <div class="actions"><a class="btn secondary" href="{{ url_for('reports.show', name='payments') }}">Payment report</a></div>
+</div>
+
+<div class="card">
+  <h2>Eligible cases waiting for calculation
+    {% if eligible and has_perm('payment.calculate') %}<span class="actions"><form method="post" action="{{ url_for('finance.calculate_payment') }}">{{ m.csrf() }}<button class="btn small" type="submit">Calculate all</button></form></span>{% endif %}</h2>
+  {% if eligible %}
+  <table class="data">
+    <tr><th>Case</th><th>Patient</th><th>Specialist</th><th>Payment rule</th><th class="num">Eligible case amount</th><th></th></tr>
+    {% for e in eligible %}
+    <tr><td><a href="{{ url_for('finance.case', case_id=e.case_id) }}">{{ e.case_code }}</a></td><td>{{ e.patient_name }}</td><td>{{ e.specialist_name }}</td>
+        <td>{{ e.rule_name }}</td><td class="num">{{ e.eligible_amount|money }}</td>
+        <td class="right">{% if has_perm('payment.calculate') %}<form method="post" action="{{ url_for('finance.calculate_payment') }}">{{ m.csrf() }}<input type="hidden" name="case_id" value="{{ e.case_id }}"><button class="btn small" type="submit">Calculate</button></form>{% endif %}</td></tr>
+    {% endfor %}
+  </table>
+  {% else %}<p class="empty">No approved cases are waiting for a payment calculation.</p>{% endif %}
+</div>
+
+<div class="card">
+  <h2>Payment worksheet</h2>
+  <form method="get" class="form-row" style="margin-bottom:12px">
+    <div><label for="from">Calculated from</label><input id="from" name="from" type="date" value="{{ date_from.isoformat() if date_from else '' }}"></div>
+    <div><label for="to">to</label><input id="to" name="to" type="date" value="{{ date_to.isoformat() if date_to else '' }}"></div>
+    <div><label for="status">Status</label><select id="status" name="status"><option value="">Any</option>
+      {% for s in ('CALCULATED', 'APPROVED', 'PAID', 'VOID') %}<option value="{{ s }}" {{ 'selected' if s == status else '' }}>{{ s|label }}</option>{% endfor %}</select></div>
+    <div class="fit"><button class="btn secondary" type="submit">Filter</button></div>
+  </form>
+  {% if payments %}
+  <div class="table-wrap"><table class="data">
+    <tr><th>Case ID</th><th>Specialist</th><th class="num">Eligible case amount</th><th>Rate</th><th class="num">Payment</th><th>Status</th><th>Calculated</th><th>Approver</th><th>Reference</th><th></th></tr>
+    {% for p in payments %}
+    <tr class="{{ 'void' if p.status == 'VOID' else '' }}">
+      <td class="nowrap"><a href="{{ url_for('finance.case', case_id=p.case_id) }}#payment">{{ p.case_code }}</a></td><td>{{ p.specialist_name }}</td>
+      <td class="num">{{ p.eligible_amount|money }}</td>
+      <td class="nowrap">{% if p.calculation_basis == 'PERCENTAGE' %}{{ '%g'|format(p.rate_percent|float) }}%{% else %}{{ p.procedure_count }} x {{ p.fixed_fee|money }}{% endif %}</td>
+      <td class="num">{{ p.amount|money }}</td><td>{{ m.badge(p.status) }}</td>
+      <td class="nowrap">{{ p.calculated_at|dmy }}<br><span class="muted small">{{ p.calculated_by_name }}</span></td>
+      <td>{{ p.approved_by_name or '-' }}</td><td class="nowrap">{{ p.payment_reference or '-' }}</td>
+      <td class="right nowrap">
+        {% if has_perm('payment.approve') %}
+          {% if p.status == 'CALCULATED' %}
+            <form class="inline" method="post" action="{{ url_for('finance.approve_payment', payment_id=p.payment_id) }}">{{ m.csrf() }}<button class="btn small" type="submit">Approve</button></form>
+          {% elif p.status == 'APPROVED' %}
+            <details class="edit"><summary>Mark as paid</summary>
+              <form method="post" action="{{ url_for('finance.pay_payment', payment_id=p.payment_id) }}" class="form-row">{{ m.csrf() }}
+                <div><label>Payment reference</label><input name="payment_reference" type="text" maxlength="60" required placeholder="TRF-2026-0001"></div>
+                <div class="fit"><button class="btn small" type="submit">Record payment</button></div></form></details>
+          {% endif %}
+          {% if p.status in ('CALCULATED', 'APPROVED') %}
+            <form class="inline" method="post" action="{{ url_for('finance.void_payment', payment_id=p.payment_id) }}" onsubmit="return confirm('Void this payment calculation?')">{{ m.csrf() }}<button class="btn danger small" type="submit">Void</button></form>
+          {% endif %}
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    <tfoot><tr><td colspan="2">Total (void rows excluded)</td><td class="num">{{ totals.eligible|money }}</td><td></td><td class="num">{{ totals.amount|money }}</td><td colspan="5"></td></tr></tfoot>
+  </table></div>
+  {% else %}<p class="empty">No payments match these filters.</p>{% endif %}
+</div>
+
+{% if by_specialist %}
+<div class="card" style="max-width:640px">
+  <h2>Totals by specialist</h2>
+  <table class="data">
+    <tr><th>Specialist</th><th class="num">Cases</th><th class="num">Payment total</th><th class="num">Already paid</th></tr>
+    {% for name, entry in by_specialist.items() %}<tr><td>{{ name }}</td><td class="num">{{ entry.cases }}</td><td class="num">{{ entry.amount|money }}</td><td class="num">{{ entry.paid|money }}</td></tr>{% endfor %}
+  </table>
+</div>
+{% endif %}
+{% endblock %}
