@@ -1,9 +1,7 @@
 -- =====================================================================
---  MEDICAL CENTER MANAGEMENT SYSTEM - SIMPLE MYSQL SCHEMA
+--  MEDICAL CENTER DATABASE - BEGINNER-FRIENDLY MYSQL SCHEMA
 -- =====================================================================
---  Uses only basic SQL: CREATE TABLE, PRIMARY KEY, FOREIGN KEY,
---  UNIQUE, CHECK, two simple VIEWS, and 4 basic TRIGGERS.
---  No stored procedures, no JSON, no generated columns.
+--  15 simple tables, 2 summary views, and 4 basic triggers.
 -- =====================================================================
 
 DROP DATABASE IF EXISTS medical_center;
@@ -11,419 +9,272 @@ CREATE DATABASE medical_center;
 USE medical_center;
 
 -- =====================================================================
---  1. STAFF AND SPECIALTIES
+--  1. SPECIALTIES & STAFF
 -- =====================================================================
 
--- All staff accounts (reception, specialists, finance, admin)
-CREATE TABLE users (
-    user_id   INT AUTO_INCREMENT PRIMARY KEY,
-    username  VARCHAR(50)  NOT NULL UNIQUE,
-    password  VARCHAR(255) NOT NULL,
-    full_name VARCHAR(100) NOT NULL,
-    email     VARCHAR(120) NOT NULL UNIQUE,
-    role      ENUM('ADMIN', 'RECEPTION', 'SPECIALIST', 'FINANCE') NOT NULL,
-    is_active BOOLEAN      NOT NULL DEFAULT TRUE
-);
-
--- Medical specialties and their departments
 CREATE TABLE specialties (
-    specialty_id    INT AUTO_INCREMENT PRIMARY KEY,
-    specialty_name  VARCHAR(80) NOT NULL UNIQUE,
-    department_name VARCHAR(80) NOT NULL
+    specialty_id INT AUTO_INCREMENT PRIMARY KEY,
+    name         VARCHAR(50) NOT NULL UNIQUE
 );
 
--- Specialists, their specialty, and their payment rule
---   PERCENTAGE        -> payment_rate is a percent of approved case cost (e.g. 60.00 = 60%)
---   FIXED_PER_SESSION -> payment_rate is a fixed euro amount per session (e.g. 35.00)
-CREATE TABLE specialists (
-    specialist_id  INT AUTO_INCREMENT PRIMARY KEY,
-    user_id        INT           NOT NULL UNIQUE,
-    specialty_id   INT           NOT NULL,
-    license_number VARCHAR(40)   NOT NULL UNIQUE,
-    phone          VARCHAR(30),
-    payment_type   ENUM('PERCENTAGE', 'FIXED_PER_SESSION') NOT NULL,
-    payment_rate   DECIMAL(10,2) NOT NULL CHECK (payment_rate >= 0),
-    FOREIGN KEY (user_id)      REFERENCES users(user_id),
+-- All clinic staff: RECEPTION, FINANCE, or SPECIALIST
+-- payment_type is 'PERCENTAGE' (e.g. 60 = 60%) or 'FIXED' (e.g. 35 per session)
+CREATE TABLE staff (
+    staff_id     INT AUTO_INCREMENT PRIMARY KEY,
+    full_name    VARCHAR(80) NOT NULL,
+    role         VARCHAR(20) NOT NULL,
+    specialty_id INT,
+    payment_type VARCHAR(20),
+    payment_rate DECIMAL(10,2),
     FOREIGN KEY (specialty_id) REFERENCES specialties(specialty_id)
 );
 
 -- =====================================================================
---  2. SHARED PATIENT RECORD AND SIMPLE EDIT LOCK
+--  2. SHARED PATIENT RECORD
 -- =====================================================================
 
--- One shared record per patient, used by all departments and specialties
+-- One shared record per patient, used by every specialty
 CREATE TABLE patients (
-    patient_id        INT AUTO_INCREMENT PRIMARY KEY,
-    first_name        VARCHAR(60)  NOT NULL,
-    last_name         VARCHAR(60)  NOT NULL,
-    date_of_birth     DATE         NOT NULL,
-    phone             VARCHAR(30)  NOT NULL,
-    email             VARCHAR(120),
-    address           VARCHAR(255),
-    emergency_contact VARCHAR(120),
-    allergies         VARCHAR(255),
-    medical_notes     TEXT,
-    registration_date DATE         NOT NULL DEFAULT (CURRENT_DATE)
-);
-
--- Keeps track of who is currently editing a patient record.
--- Because patient_id is the PRIMARY KEY, only one user can lock a patient at a time.
-CREATE TABLE record_locks (
-    patient_id INT      PRIMARY KEY,
-    locked_by  INT      NOT NULL,
-    locked_at  DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    expires_at DATETIME NOT NULL,
-    FOREIGN KEY (patient_id) REFERENCES patients(patient_id) ON DELETE CASCADE,
-    FOREIGN KEY (locked_by)  REFERENCES users(user_id)
+    patient_id    INT AUTO_INCREMENT PRIMARY KEY,
+    first_name    VARCHAR(50) NOT NULL,
+    last_name     VARCHAR(50) NOT NULL,
+    date_of_birth DATE        NOT NULL,
+    phone         VARCHAR(30) NOT NULL,
+    email         VARCHAR(100),
+    allergies     VARCHAR(200),
+    notes         TEXT
 );
 
 -- =====================================================================
---  3. SEPARATE SPECIALTY CASES, CLINICAL RECORDS, PLANS, COSTS & IMAGES
+--  3. SEPARATE CASE HISTORIES, CLINICAL RECORDS, PLANS, COSTS & IMAGES
 -- =====================================================================
 
--- One case per specialty episode (e.g. a patient can have separate Dental and Podiatry cases)
+-- One case per patient + specialty + specialist
 CREATE TABLE medical_cases (
     case_id         INT AUTO_INCREMENT PRIMARY KEY,
-    patient_id      INT           NOT NULL,
-    specialty_id    INT           NOT NULL,
-    specialist_id   INT           NOT NULL,
-    title           VARCHAR(150)  NOT NULL,
-    diagnosis       TEXT,
-    status          ENUM('OPEN', 'IN_TREATMENT', 'COMPLETED', 'CANCELLED') NOT NULL DEFAULT 'OPEN',
-    opened_date     DATE          NOT NULL DEFAULT (CURRENT_DATE),
-    completed_date  DATE,
-    -- Cost audit fields filled in by finance/admin staff after the case is completed
-    audit_status    ENUM('NOT_SUBMITTED', 'PENDING', 'APPROVED', 'REJECTED') NOT NULL DEFAULT 'NOT_SUBMITTED',
-    approved_amount DECIMAL(10,2) CHECK (approved_amount IS NULL OR approved_amount >= 0),
-    audited_by      INT,
-    audited_at      DATETIME,
-    audit_notes     VARCHAR(255),
+    patient_id      INT          NOT NULL,
+    specialty_id    INT          NOT NULL,
+    specialist_id   INT          NOT NULL,
+    title           VARCHAR(120) NOT NULL,
+    diagnosis       VARCHAR(255),
+    status          VARCHAR(20)  NOT NULL DEFAULT 'OPEN',          -- OPEN, IN_TREATMENT, COMPLETED
+    opened_date     DATE         NOT NULL,
+    audit_status    VARCHAR(20)  NOT NULL DEFAULT 'NOT_SUBMITTED', -- NOT_SUBMITTED, PENDING, APPROVED
+    approved_amount DECIMAL(10,2),
     FOREIGN KEY (patient_id)    REFERENCES patients(patient_id),
     FOREIGN KEY (specialty_id)  REFERENCES specialties(specialty_id),
-    FOREIGN KEY (specialist_id) REFERENCES specialists(specialist_id),
-    FOREIGN KEY (audited_by)    REFERENCES users(user_id)
+    FOREIGN KEY (specialist_id) REFERENCES staff(staff_id)
 );
 
--- Specialty-specific clinical records: Dentistry
+-- Specialty-specific clinical records (kept in separate tables)
 CREATE TABLE dental_records (
     record_id      INT AUTO_INCREMENT PRIMARY KEY,
-    case_id        INT          NOT NULL,
-    visit_date     DATE         NOT NULL,
-    affected_teeth VARCHAR(100),
+    case_id        INT         NOT NULL,
+    visit_date     DATE        NOT NULL,
+    affected_teeth VARCHAR(80),
     treatment_type VARCHAR(80),
-    pain_level     INT          CHECK (pain_level IS NULL OR pain_level BETWEEN 0 AND 10),
-    oral_hygiene   ENUM('Good', 'Fair', 'Poor'),
-    xray_taken     BOOLEAN      NOT NULL DEFAULT FALSE,
-    observations   TEXT         NOT NULL,
+    notes          TEXT,
     FOREIGN KEY (case_id) REFERENCES medical_cases(case_id)
 );
 
--- Specialty-specific clinical records: Podiatry
 CREATE TABLE podiatry_records (
-    record_id          INT AUTO_INCREMENT PRIMARY KEY,
-    case_id            INT          NOT NULL,
-    visit_date         DATE         NOT NULL,
-    affected_foot_area VARCHAR(100),
-    treatment_type     VARCHAR(80),
-    gait_assessment    TEXT,
-    skin_condition     VARCHAR(60),
-    nail_condition     VARCHAR(60),
-    mobility           VARCHAR(60),
-    observations       TEXT         NOT NULL,
+    record_id      INT AUTO_INCREMENT PRIMARY KEY,
+    case_id        INT         NOT NULL,
+    visit_date     DATE        NOT NULL,
+    foot_area      VARCHAR(80),
+    treatment_type VARCHAR(80),
+    notes          TEXT,
     FOREIGN KEY (case_id) REFERENCES medical_cases(case_id)
 );
 
--- Specialty-specific clinical records: Physiotherapy
 CREATE TABLE physio_records (
-    record_id       INT AUTO_INCREMENT PRIMARY KEY,
-    case_id         INT          NOT NULL,
-    visit_date      DATE         NOT NULL,
-    body_region     VARCHAR(60),
-    pain_level      INT          CHECK (pain_level IS NULL OR pain_level BETWEEN 0 AND 10),
-    range_of_motion VARCHAR(150),
-    exercise_plan   TEXT,
-    observations    TEXT         NOT NULL,
+    record_id     INT AUTO_INCREMENT PRIMARY KEY,
+    case_id       INT         NOT NULL,
+    visit_date    DATE        NOT NULL,
+    body_area     VARCHAR(80),
+    exercise_plan VARCHAR(255),
+    notes         TEXT,
     FOREIGN KEY (case_id) REFERENCES medical_cases(case_id)
 );
 
--- Treatment plans and ESTIMATED costs for each case
+-- Treatment plans (ESTIMATED costs)
 CREATE TABLE treatment_plans (
-    plan_id          INT AUTO_INCREMENT PRIMARY KEY,
-    case_id          INT           NOT NULL,
-    procedure_name   VARCHAR(120)  NOT NULL,
-    sessions_planned INT           NOT NULL DEFAULT 1 CHECK (sessions_planned >= 1),
-    estimated_cost   DECIMAL(10,2) NOT NULL CHECK (estimated_cost >= 0),
-    approval_status  ENUM('PENDING', 'APPROVED', 'REJECTED') NOT NULL DEFAULT 'PENDING',
-    approved_by      INT,
-    notes            VARCHAR(255),
-    FOREIGN KEY (case_id)     REFERENCES medical_cases(case_id),
-    FOREIGN KEY (approved_by) REFERENCES users(user_id)
+    plan_id        INT AUTO_INCREMENT PRIMARY KEY,
+    case_id        INT           NOT NULL,
+    procedure_name VARCHAR(100)  NOT NULL,
+    estimated_cost DECIMAL(10,2) NOT NULL CHECK (estimated_cost >= 0),
+    approved       BOOLEAN       NOT NULL DEFAULT FALSE,
+    FOREIGN KEY (case_id) REFERENCES medical_cases(case_id)
 );
 
--- Delivered sessions and ACTUAL costs for each case (kept separate from estimates)
+-- Delivered sessions (ACTUAL costs, kept separate from estimates)
 CREATE TABLE treatment_sessions (
-    session_id          INT AUTO_INCREMENT PRIMARY KEY,
-    case_id             INT           NOT NULL,
-    specialist_id       INT           NOT NULL,
-    session_date        DATE          NOT NULL,
-    procedure_performed VARCHAR(120)  NOT NULL,
-    actual_cost         DECIMAL(10,2) NOT NULL CHECK (actual_cost >= 0),
-    progress_notes      TEXT,
-    FOREIGN KEY (case_id)       REFERENCES medical_cases(case_id),
-    FOREIGN KEY (specialist_id) REFERENCES specialists(specialist_id)
+    session_id     INT AUTO_INCREMENT PRIMARY KEY,
+    case_id        INT           NOT NULL,
+    session_date   DATE          NOT NULL,
+    procedure_done VARCHAR(100)  NOT NULL,
+    actual_cost    DECIMAL(10,2) NOT NULL CHECK (actual_cost >= 0),
+    notes          TEXT,
+    FOREIGN KEY (case_id) REFERENCES medical_cases(case_id)
 );
 
--- Images and documents (X-rays, photos, reports) linked to a specific case
+-- Images & files per case (X-rays, photos, reports)
 CREATE TABLE case_images (
-    image_id    INT AUTO_INCREMENT PRIMARY KEY,
-    case_id     INT          NOT NULL,
-    file_name   VARCHAR(255) NOT NULL,
-    file_path   VARCHAR(255) NOT NULL,
-    category    ENUM('XRAY', 'PHOTO', 'REPORT', 'OTHER') NOT NULL DEFAULT 'OTHER',
-    description VARCHAR(255),
-    uploaded_by INT          NOT NULL,
-    uploaded_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (case_id)     REFERENCES medical_cases(case_id),
-    FOREIGN KEY (uploaded_by) REFERENCES users(user_id)
+    image_id      INT AUTO_INCREMENT PRIMARY KEY,
+    case_id       INT          NOT NULL,
+    file_name     VARCHAR(150) NOT NULL,
+    category      VARCHAR(20)  NOT NULL, -- XRAY, PHOTO, REPORT
+    description   VARCHAR(200),
+    uploaded_date DATE         NOT NULL,
+    FOREIGN KEY (case_id) REFERENCES medical_cases(case_id)
 );
 
 -- =====================================================================
---  4. ADMINISTRATION: APPOINTMENTS, BUDGETS, PAYMENTS & COST AUDITING
+--  4. ADMINISTRATION: APPOINTMENTS, BUDGETS, PAYMENTS & COST AUDITS
 -- =====================================================================
 
--- Patient appointments managed by administrative staff
 CREATE TABLE appointments (
     appointment_id   INT AUTO_INCREMENT PRIMARY KEY,
     patient_id       INT         NOT NULL,
     specialist_id    INT         NOT NULL,
-    case_id          INT,
-    room_name        VARCHAR(60),
+    room             VARCHAR(50),
     appointment_date DATE        NOT NULL,
     start_time       TIME        NOT NULL,
     end_time         TIME        NOT NULL,
-    appointment_type VARCHAR(60) NOT NULL DEFAULT 'Consultation',
-    status           ENUM('PENDING', 'CONFIRMED', 'COMPLETED', 'CANCELLED', 'MISSED') NOT NULL DEFAULT 'PENDING',
-    reminder_method  ENUM('EMAIL', 'SMS', 'NONE') NOT NULL DEFAULT 'EMAIL',
-    reminder_sent    BOOLEAN     NOT NULL DEFAULT FALSE,
-    notes            VARCHAR(255),
+    status           VARCHAR(20) NOT NULL DEFAULT 'CONFIRMED', -- PENDING, CONFIRMED, COMPLETED, CANCELLED
     CHECK (end_time > start_time),
     FOREIGN KEY (patient_id)    REFERENCES patients(patient_id),
-    FOREIGN KEY (specialist_id) REFERENCES specialists(specialist_id),
+    FOREIGN KEY (specialist_id) REFERENCES staff(staff_id)
+);
+
+CREATE TABLE budgets (
+    budget_id  INT AUTO_INCREMENT PRIMARY KEY,
+    patient_id INT           NOT NULL,
+    amount     DECIMAL(10,2) NOT NULL CHECK (amount >= 0),
+    status     VARCHAR(20)   NOT NULL DEFAULT 'APPROVED', -- PENDING, APPROVED
+    FOREIGN KEY (patient_id) REFERENCES patients(patient_id)
+);
+
+CREATE TABLE patient_payments (
+    payment_id   INT AUTO_INCREMENT PRIMARY KEY,
+    case_id      INT           NOT NULL,
+    amount       DECIMAL(10,2) NOT NULL CHECK (amount > 0),
+    payment_date DATE          NOT NULL,
+    method       VARCHAR(20)   NOT NULL, -- CASH, CARD, TRANSFER
+    FOREIGN KEY (case_id) REFERENCES medical_cases(case_id)
+);
+
+-- One payment per completed & approved case (UNIQUE prevents paying twice)
+CREATE TABLE specialist_payments (
+    payment_id    INT AUTO_INCREMENT PRIMARY KEY,
+    specialist_id INT           NOT NULL,
+    case_id       INT           NOT NULL UNIQUE,
+    amount        DECIMAL(10,2) NOT NULL CHECK (amount >= 0),
+    status        VARCHAR(20)   NOT NULL DEFAULT 'CALCULATED', -- CALCULATED, PAID
+    paid_date     DATE,
+    FOREIGN KEY (specialist_id) REFERENCES staff(staff_id),
     FOREIGN KEY (case_id)       REFERENCES medical_cases(case_id)
 );
 
--- Patient-level budgets (case_id IS NULL) and case-level budgets (case_id set)
-CREATE TABLE budgets (
-    budget_id        INT AUTO_INCREMENT PRIMARY KEY,
-    patient_id       INT           NOT NULL,
-    case_id          INT,
-    allocated_amount DECIMAL(10,2) NOT NULL CHECK (allocated_amount >= 0),
-    approved_amount  DECIMAL(10,2),
-    status           ENUM('PENDING', 'APPROVED', 'REJECTED') NOT NULL DEFAULT 'PENDING',
-    effective_date   DATE          NOT NULL DEFAULT (CURRENT_DATE),
-    is_current       BOOLEAN       NOT NULL DEFAULT TRUE,
-    approved_by      INT,
-    notes            VARCHAR(255),
-    CHECK (approved_amount IS NULL OR (approved_amount >= 0 AND approved_amount <= allocated_amount)),
-    FOREIGN KEY (patient_id)  REFERENCES patients(patient_id),
-    FOREIGN KEY (case_id)     REFERENCES medical_cases(case_id),
-    FOREIGN KEY (approved_by) REFERENCES users(user_id)
-);
-
--- Invoices, patient payments, and refunds per case
-CREATE TABLE financial_transactions (
-    transaction_id   INT AUTO_INCREMENT PRIMARY KEY,
-    case_id          INT           NOT NULL,
-    transaction_type ENUM('INVOICE', 'PAYMENT', 'REFUND') NOT NULL,
-    amount           DECIMAL(10,2) NOT NULL CHECK (amount > 0),
-    transaction_date DATE          NOT NULL DEFAULT (CURRENT_DATE),
-    payment_method   ENUM('CASH', 'CARD', 'TRANSFER', 'INSURANCE'),
-    recorded_by      INT           NOT NULL,
-    notes            VARCHAR(255),
-    FOREIGN KEY (case_id)     REFERENCES medical_cases(case_id),
-    FOREIGN KEY (recorded_by) REFERENCES users(user_id)
-);
-
--- Calculated payments owed to specialists for completed and approved cases
--- UNIQUE (case_id) ensures a specialist cannot be paid twice for the same case
-CREATE TABLE specialist_payments (
-    payment_id           INT AUTO_INCREMENT PRIMARY KEY,
-    specialist_id        INT           NOT NULL,
-    case_id              INT           NOT NULL UNIQUE,
-    approved_case_amount DECIMAL(10,2) NOT NULL CHECK (approved_case_amount >= 0),
-    sessions_count       INT           NOT NULL DEFAULT 0,
-    payment_amount       DECIMAL(10,2) NOT NULL CHECK (payment_amount >= 0),
-    status               ENUM('CALCULATED', 'APPROVED', 'PAID') NOT NULL DEFAULT 'CALCULATED',
-    calculated_date      DATE          NOT NULL DEFAULT (CURRENT_DATE),
-    approved_by          INT,
-    payment_reference    VARCHAR(60),
-    paid_date            DATE,
-    FOREIGN KEY (specialist_id) REFERENCES specialists(specialist_id),
-    FOREIGN KEY (case_id)       REFERENCES medical_cases(case_id),
-    FOREIGN KEY (approved_by)   REFERENCES users(user_id)
-);
-
--- Simple log of cost audits, budget approvals, and financial changes
+-- Simple history table filled automatically by trg_log_cost_audit
 CREATE TABLE cost_audit_log (
     audit_id   INT AUTO_INCREMENT PRIMARY KEY,
-    case_id    INT,
-    patient_id INT,
-    changed_by INT          NOT NULL,
-    action     VARCHAR(60)  NOT NULL,
+    case_id    INT           NOT NULL,
     old_amount DECIMAL(10,2),
     new_amount DECIMAL(10,2),
-    notes      VARCHAR(255),
-    changed_at DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (case_id)    REFERENCES medical_cases(case_id),
-    FOREIGN KEY (patient_id) REFERENCES patients(patient_id),
-    FOREIGN KEY (changed_by) REFERENCES users(user_id)
+    action     VARCHAR(40)   NOT NULL,
+    logged_at  DATETIME      NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (case_id) REFERENCES medical_cases(case_id)
 );
 
 -- =====================================================================
---  5. SIMPLE SUMMARY VIEWS (computed automatically, never go out of sync)
+--  5. SIMPLE SUMMARY VIEWS
 -- =====================================================================
 
--- Financial overview of every case: estimated vs actual, invoiced vs paid
+-- Estimated vs actual vs paid for each case
 CREATE VIEW v_case_summary AS
 SELECT
     c.case_id,
     c.patient_id,
     CONCAT(p.first_name, ' ', p.last_name) AS patient_name,
-    sp.specialty_name,
-    u.full_name AS specialist_name,
-    c.title,
+    sp.name                                AS specialty,
+    s.full_name                            AS specialist,
     c.status,
     c.audit_status,
     c.approved_amount,
-    COALESCE((SELECT SUM(estimated_cost)
-              FROM treatment_plans
-              WHERE case_id = c.case_id), 0) AS estimated_cost,
-    COALESCE((SELECT SUM(actual_cost)
-              FROM treatment_sessions
-              WHERE case_id = c.case_id), 0) AS actual_cost,
-    COALESCE((SELECT SUM(amount)
-              FROM financial_transactions
-              WHERE case_id = c.case_id AND transaction_type = 'INVOICE'), 0) AS total_invoiced,
-    COALESCE((SELECT SUM(CASE WHEN transaction_type = 'PAYMENT' THEN amount
-                              WHEN transaction_type = 'REFUND'  THEN -amount
-                              ELSE 0 END)
-              FROM financial_transactions
-              WHERE case_id = c.case_id), 0) AS total_paid
+    COALESCE((SELECT SUM(estimated_cost) FROM treatment_plans    WHERE case_id = c.case_id), 0) AS estimated_cost,
+    COALESCE((SELECT SUM(actual_cost)    FROM treatment_sessions WHERE case_id = c.case_id), 0) AS actual_cost,
+    COALESCE((SELECT SUM(amount)         FROM patient_payments   WHERE case_id = c.case_id), 0) AS total_paid
 FROM medical_cases c
-JOIN patients p     ON p.patient_id    = c.patient_id
+JOIN patients p     ON p.patient_id   = c.patient_id
 JOIN specialties sp ON sp.specialty_id = c.specialty_id
-JOIN specialists s  ON s.specialist_id = c.specialist_id
-JOIN users u        ON u.user_id       = s.user_id;
+JOIN staff s        ON s.staff_id     = c.specialist_id;
 
--- Consolidated budget and balance summary per patient across all specialties
-CREATE VIEW v_patient_budget_summary AS
+-- Budget, total costs, and balance per patient across all specialties
+CREATE VIEW v_patient_summary AS
 SELECT
     p.patient_id,
     CONCAT(p.first_name, ' ', p.last_name) AS patient_name,
-    COALESCE((SELECT approved_amount
-              FROM budgets
-              WHERE patient_id = p.patient_id
-                AND case_id IS NULL
-                AND is_current = TRUE
-                AND status = 'APPROVED'
-              ORDER BY budget_id DESC
-              LIMIT 1), 0) AS approved_budget,
-    COALESCE((SELECT SUM(estimated_cost)
-              FROM v_case_summary
-              WHERE patient_id = p.patient_id AND status <> 'CANCELLED'), 0) AS total_estimated,
-    COALESCE((SELECT SUM(actual_cost)
-              FROM v_case_summary
-              WHERE patient_id = p.patient_id), 0) AS total_actual,
-    COALESCE((SELECT SUM(total_invoiced)
-              FROM v_case_summary
-              WHERE patient_id = p.patient_id), 0) AS total_invoiced,
-    COALESCE((SELECT SUM(total_paid)
-              FROM v_case_summary
-              WHERE patient_id = p.patient_id), 0) AS total_paid
+    COALESCE((SELECT SUM(amount)         FROM budgets        WHERE patient_id = p.patient_id AND status = 'APPROVED'), 0) AS budget,
+    COALESCE((SELECT SUM(estimated_cost) FROM v_case_summary WHERE patient_id = p.patient_id), 0) AS total_estimated,
+    COALESCE((SELECT SUM(actual_cost)    FROM v_case_summary WHERE patient_id = p.patient_id), 0) AS total_actual,
+    COALESCE((SELECT SUM(total_paid)     FROM v_case_summary WHERE patient_id = p.patient_id), 0) AS total_paid
 FROM patients p;
 
 -- =====================================================================
---  6. BASIC TRIGGERS (4 simple database-level safety rules)
+--  6. BASIC TRIGGERS (4 simple safety rules)
 -- =====================================================================
 
 DELIMITER //
 
--- Trigger 1: Prevent double-booking a specialist, room, or patient
+-- 1. Block overlapping appointments for the same specialist, patient, or room
 CREATE TRIGGER trg_no_double_booking
 BEFORE INSERT ON appointments
 FOR EACH ROW
 BEGIN
     IF NEW.status IN ('PENDING', 'CONFIRMED') AND EXISTS (
-        SELECT 1
-        FROM appointments
+        SELECT 1 FROM appointments
         WHERE appointment_date = NEW.appointment_date
           AND status IN ('PENDING', 'CONFIRMED')
           AND start_time < NEW.end_time
           AND end_time   > NEW.start_time
-          AND (
-              specialist_id = NEW.specialist_id
-              OR patient_id = NEW.patient_id
-              OR (NEW.room_name IS NOT NULL AND room_name = NEW.room_name)
-          )
+          AND (specialist_id = NEW.specialist_id OR patient_id = NEW.patient_id OR room = NEW.room)
     ) THEN
-        SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'Scheduling conflict: specialist, patient, or room is already booked.';
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Time slot already booked.';
     END IF;
 END//
 
--- Trigger 2: Do not allow adding new session costs to a completed or cancelled case
-CREATE TRIGGER trg_lock_completed_case_costs
+-- 2. Block adding new session costs to a completed case
+CREATE TRIGGER trg_lock_completed_case
 BEFORE INSERT ON treatment_sessions
 FOR EACH ROW
 BEGIN
-    DECLARE v_status VARCHAR(20);
-
-    SELECT status INTO v_status
-    FROM medical_cases
-    WHERE case_id = NEW.case_id;
-
-    IF v_status IN ('COMPLETED', 'CANCELLED') THEN
-        SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'Cannot add treatment sessions to a completed or cancelled case.';
+    IF (SELECT status FROM medical_cases WHERE case_id = NEW.case_id) = 'COMPLETED' THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Cannot add sessions to a completed case.';
     END IF;
 END//
 
--- Trigger 3: Only allow specialist payments for COMPLETED and APPROVED cases
+-- 3. Only allow specialist payments for COMPLETED and APPROVED cases
 CREATE TRIGGER trg_only_pay_approved_case
 BEFORE INSERT ON specialist_payments
 FOR EACH ROW
 BEGIN
-    DECLARE v_status       VARCHAR(20);
-    DECLARE v_audit_status VARCHAR(20);
-
-    SELECT status, audit_status INTO v_status, v_audit_status
-    FROM medical_cases
-    WHERE case_id = NEW.case_id;
-
-    IF v_status <> 'COMPLETED' OR v_audit_status <> 'APPROVED' THEN
-        SIGNAL SQLSTATE '45000'
-            SET MESSAGE_TEXT = 'Specialist payment is only allowed for completed and approved cases.';
+    IF NOT EXISTS (
+        SELECT 1 FROM medical_cases
+        WHERE case_id = NEW.case_id AND status = 'COMPLETED' AND audit_status = 'APPROVED'
+    ) THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Case must be COMPLETED and APPROVED before paying specialist.';
     END IF;
 END//
 
--- Trigger 4: Automatically log cost audit decisions when a case is approved or rejected
-CREATE TRIGGER trg_log_case_audit
+-- 4. Automatically log when a case cost is approved or rejected
+CREATE TRIGGER trg_log_cost_audit
 AFTER UPDATE ON medical_cases
 FOR EACH ROW
 BEGIN
-    IF NEW.audit_status <> OLD.audit_status
-       AND NEW.audit_status IN ('APPROVED', 'REJECTED')
-       AND NEW.audited_by IS NOT NULL THEN
-        INSERT INTO cost_audit_log (case_id, patient_id, changed_by, action, old_amount, new_amount, notes)
-        VALUES (
-            NEW.case_id,
-            NEW.patient_id,
-            NEW.audited_by,
-            CONCAT('CASE_AUDIT_', NEW.audit_status),
-            OLD.approved_amount,
-            NEW.approved_amount,
-            NEW.audit_notes
-        );
+    IF NEW.audit_status <> OLD.audit_status AND NEW.audit_status IN ('APPROVED', 'REJECTED') THEN
+        INSERT INTO cost_audit_log (case_id, old_amount, new_amount, action)
+        VALUES (NEW.case_id, OLD.approved_amount, NEW.approved_amount, NEW.audit_status);
     END IF;
 END//
 
