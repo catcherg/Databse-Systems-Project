@@ -8,8 +8,7 @@ A simple, beginner-friendly **MySQL + single-file Flask** web application built 
 |---|---|
 | `database/schema.sql` | 17 small tables, 2 views (`v_case_summary`, `v_patient_summary`), and 10 basic triggers (plain SQL types only — no stored procedures, `ENUM`, `JSON`, or generated columns) |
 | `database/seed.sql` | Barebones sample data matching Appendices A–F (John Smith + Mary Jones across Dentistry, Podiatry, Physiotherapy) |
-| `database/queries.sql` | 19 plain `SELECT` queries + interactive lock and trigger demos |
-| `database/demo_triggers.sql` | Ready-to-run MySQL test statements for all 10 triggers |
+| `database/queries.sql` | 10-step highlight-and-run MySQL demo covering every requirement and all 10 triggers |
 | `docs/ER_model.mmd` | Simplified Mermaid ER diagram with white relationship lines for GitHub dark mode |
 | `docs/DESIGN.md` | Requirement-by-requirement checklist, locking policy, and backup strategy |
 | `docs/DEMO_SCRIPT.md` | Click-by-click 10-step live presentation guide |
