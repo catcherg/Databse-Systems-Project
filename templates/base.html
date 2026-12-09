@@ -1,32 +1,29 @@
 <!doctype html>
-<html lang="en">
+<html>
 <head>
   <meta charset="utf-8">
   <title>{% block title %}Medical Center{% endblock %}</title>
-  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}?v=3">
 </head>
 <body>
 {% set ep = request.endpoint or '' %}
 <div class="nav">
-  <div class="nav-inner">
-    <span class="brand">Medical Center</span>
-    {% if g.user %}
-      <a href="{{ url_for('dashboard') }}" class="{{ 'active' if ep == 'dashboard' else '' }}">Dashboard</a>
-      <a href="{{ url_for('patients') }}" class="{{ 'active' if ep in ('patients','patient_view','case_view') else '' }}">Patients</a>
-      <a href="{{ url_for('appointments') }}" class="{{ 'active' if ep == 'appointments' else '' }}">Appointments</a>
-      {% if g.user.role in ('FINANCE', 'RECEPTION', 'SYSADMIN') %}
-        <a href="{{ url_for('finance') }}" class="{{ 'active' if ep == 'finance' else '' }}">Finance &amp; Audits</a>
-      {% endif %}
-      <a href="{{ url_for('demo_guide') }}" class="{{ 'active' if ep == 'demo_guide' else '' }}">Demo Steps</a>
-      <div class="nav-right">
-        <span>{{ g.user.full_name }}</span>
-        <span class="role-tag">{{ g.user.specialty_name or g.user.role }}</span>
-        <form action="{{ url_for('logout') }}" method="post" style="margin:0;">
-          <button class="btn outline small" type="submit">Log out</button>
-        </form>
-      </div>
+  <strong>Medical Center</strong> &nbsp;|&nbsp;
+  {% if g.user %}
+    <a href="{{ url_for('dashboard') }}" class="{{ 'active' if ep == 'dashboard' else '' }}">Dashboard</a>
+    <a href="{{ url_for('patients') }}" class="{{ 'active' if ep in ('patients','patient_view','case_view') else '' }}">Patients</a>
+    <a href="{{ url_for('appointments') }}" class="{{ 'active' if ep == 'appointments' else '' }}">Appointments</a>
+    {% if g.user.role in ('FINANCE', 'RECEPTION', 'SYSADMIN') %}
+      <a href="{{ url_for('finance') }}" class="{{ 'active' if ep == 'finance' else '' }}">Finance</a>
     {% endif %}
-  </div>
+    <a href="{{ url_for('demo_guide') }}" class="{{ 'active' if ep == 'demo_guide' else '' }}">Demo Steps</a>
+    <span style="float:right;">
+      {{ g.user.full_name }} ({{ g.user.specialty_name or g.user.role }})
+      <form action="{{ url_for('logout') }}" method="post" style="display:inline;margin-left:8px;">
+        <button class="secondary" type="submit">Log out</button>
+      </form>
+    </span>
+  {% endif %}
 </div>
 
 <div class="wrap">

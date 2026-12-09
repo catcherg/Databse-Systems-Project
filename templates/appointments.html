@@ -1,76 +1,52 @@
 {% extends "base.html" %}
 {% block title %}Appointments — Medical Center{% endblock %}
 {% block body %}
-<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
-  <div>
-    <h1>Appointments &amp; Reminders (Appendix B)</h1>
-    <p class="muted" style="margin:0;">Overlapping bookings for a specialist, patient, or room are blocked automatically by MySQL triggers.</p>
-  </div>
-  {% if g.user.role in ('RECEPTION', 'SYSADMIN') %}
-  <form method="post" action="{{ url_for('send_reminders') }}" style="margin:0;">
-    <button class="btn blue" type="submit">Send Pending Reminders</button>
-  </form>
-  {% endif %}
-</div>
+<h1>Appointments &amp; Reminders</h1>
 
 {% if g.user.role in ('RECEPTION', 'SYSADMIN') %}
-<div class="panel">
-  <h2>Schedule New Appointment</h2>
-  <form method="post">
-    <div class="form-row">
-      <div class="field">
-        <label>Patient *</label>
-        <select name="patient_id">
-          {% for p in patients %}<option value="{{ p.patient_id }}">{{ p.first_name }} {{ p.last_name }}</option>{% endfor %}
-        </select>
-      </div>
-      <div class="field">
-        <label>Specialist *</label>
-        <select name="specialist_id">
-          {% for s in specialists %}<option value="{{ s.specialist_id }}">{{ s.full_name }} ({{ s.specialty_name }})</option>{% endfor %}
-        </select>
-      </div>
-      <div class="field"><label>Date *</label><input name="appointment_date" type="date" value="{{ today }}" required></div>
-      <div class="field"><label>Start Time *</label><input name="start_time" type="time" value="09:00" required></div>
-    </div>
-    <div class="form-row">
-      <div class="field"><label>Duration (min)</label><input name="duration_minutes" type="number" value="45" min="5"></div>
-      <div class="field"><label>Room</label><input name="room" placeholder="e.g. Dental Room 1"></div>
-      <div class="field"><label>Type</label><input name="appointment_type" value="Initial consultation"></div>
-      <div class="field"><label>Reminder</label><select name="reminder_method"><option>EMAIL</option><option>SMS</option><option>NONE</option></select></div>
-      <div class="field" style="max-width:100px;"><label>Hours Before</label><input name="reminder_hours_before" type="number" value="24" min="0"></div>
-    </div>
-    <button class="btn" type="submit">Book Appointment</button>
-  </form>
-</div>
+<form method="post" class="box">
+  <strong>Book Appointment:</strong><br>
+  Patient: <select name="patient_id">{% for p in patients %}<option value="{{ p.patient_id }}">{{ p.first_name }} {{ p.last_name }}</option>{% endfor %}</select>
+  Specialist: <select name="specialist_id">{% for s in specialists %}<option value="{{ s.specialist_id }}">{{ s.full_name }} ({{ s.specialty_name }})</option>{% endfor %}</select><br>
+  Date: <input name="appointment_date" type="date" value="{{ today }}" required>
+  Start: <input name="start_time" type="time" value="09:00" required>
+  Min: <input name="duration_minutes" type="number" value="45" style="width:55px;">
+  Room: <input name="room" placeholder="Dental Room 1"><br>
+  Type: <input name="appointment_type" value="Initial consultation">
+  Reminder: <select name="reminder_method"><option>EMAIL</option><option>SMS</option><option>NONE</option></select>
+  Hours Before: <input name="reminder_hours_before" type="number" value="24" style="width:55px;">
+  <button type="submit">Book</button>
+</form>
+
+<form method="post" action="{{ url_for('send_reminders') }}" style="margin-bottom:10px;">
+  <button type="submit">Send Pending Reminders</button>
+</form>
 {% endif %}
 
-<div class="panel">
-  <h2>Appointment Schedule</h2>
-  <table>
-    <tr><th>Date &amp; Time</th><th>Patient</th><th>Specialist / Dept</th><th>Room</th><th>Status</th><th>Reminder</th>{% if g.user.role in ('RECEPTION','SYSADMIN') %}<th>Change Status</th>{% endif %}</tr>
-    {% for a in appointments %}
-    <tr>
-      <td><strong>{{ a.appointment_date }}</strong><br><span class="muted small">{{ a.start_time|hm }}–{{ a.end_time|hm }} ({{ a.duration_minutes }}m)</span></td>
-      <td><a href="{{ url_for('patient_view', patient_id=a.patient_id) }}">{{ a.patient_name }}</a></td>
-      <td>{{ a.specialist_name }}<br><span class="muted small">{{ a.department_name }}</span></td>
-      <td>{{ a.room or '-' }}</td>
-      <td><span class="tag {{ 'ok' if a.status in ('CONFIRMED','COMPLETED') else ('danger' if a.status in ('CANCELLED','MISSED') else 'warn') }}">{{ a.status }}</span></td>
-      <td>{{ a.reminder_method }} ({{ a.reminder_hours_before }}h)<br><span class="tag {{ 'ok' if a.reminder_status == 'SENT' else 'warn' }}">{{ a.reminder_status }}</span></td>
-      {% if g.user.role in ('RECEPTION', 'SYSADMIN') %}
-      <td>
-        <form method="post" action="{{ url_for('appointment_status', appt_id=a.appointment_id) }}" style="display:flex;gap:4px;margin:0;">
-          <select name="status">
-            {% for st in ('PENDING','CONFIRMED','COMPLETED','CANCELLED','MISSED') %}
-            <option {{ 'selected' if a.status == st else '' }}>{{ st }}</option>
-            {% endfor %}
-          </select>
-          <button class="btn outline small" type="submit">Save</button>
-        </form>
-      </td>
-      {% endif %}
-    </tr>
-    {% endfor %}
-  </table>
-</div>
+<table>
+  <tr><th>Date</th><th>Time</th><th>Patient</th><th>Specialist</th><th>Room</th><th>Status</th><th>Reminder</th>{% if g.user.role in ('RECEPTION','SYSADMIN') %}<th>Update</th>{% endif %}</tr>
+  {% for a in appointments %}
+  <tr>
+    <td>{{ a.appointment_date }}</td>
+    <td>{{ a.start_time|hm }}–{{ a.end_time|hm }}</td>
+    <td><a href="{{ url_for('patient_view', patient_id=a.patient_id) }}">{{ a.patient_name }}</a></td>
+    <td>{{ a.specialist_name }} ({{ a.department_name }})</td>
+    <td>{{ a.room or '-' }}</td>
+    <td>{{ a.status }}</td>
+    <td>{{ a.reminder_method }} ({{ a.reminder_status }})</td>
+    {% if g.user.role in ('RECEPTION', 'SYSADMIN') %}
+    <td>
+      <form method="post" action="{{ url_for('appointment_status', appt_id=a.appointment_id) }}" style="margin:0;">
+        <select name="status">
+          {% for st in ('PENDING','CONFIRMED','COMPLETED','CANCELLED','MISSED') %}
+          <option {{ 'selected' if a.status == st else '' }}>{{ st }}</option>
+          {% endfor %}
+        </select>
+        <button class="secondary" type="submit">Save</button>
+      </form>
+    </td>
+    {% endif %}
+  </tr>
+  {% endfor %}
+</table>
 {% endblock %}
