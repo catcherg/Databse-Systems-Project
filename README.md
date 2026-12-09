@@ -12,6 +12,7 @@ A beginner-friendly MySQL database implementing every requirement in the **Medic
 | `database/schema.sql` | Creates `medical_center`, all 17 tables, 2 views (`v_case_summary`, `v_patient_summary`), and 5 triggers |
 | `database/seed.sql` | Barebones sample data matching Appendices A–F (John Smith + Mary Jones across Dentistry, Podiatry, and Physiotherapy) |
 | `database/queries.sql` | Basic `SELECT` queries for every requirement (4.1–4.6) + commented interactive lock & trigger demos |
+| `docs/ER_model.mmd` | Mermaid ER diagram for all 17 tables and their relationships |
 | `docs/DESIGN.md` | Requirement-by-requirement checklist, locking policy, and backup strategy |
 
 ## How to run (in order)
