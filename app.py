@@ -187,13 +187,6 @@ def dashboard():
                            audit_queue=audit_queue, my_cases=my_cases)
 
 
-@app.route("/demo")
-def demo_guide():
-    if not g.user:
-        return redirect(url_for("login"))
-    return render_template("demo.html")
-
-
 # ----------------------------- 2. patients & locks --------------------------
 
 @app.route("/patients")

@@ -11,9 +11,9 @@ A simple, beginner-friendly **MySQL + single-file Flask** web application built 
 | `database/queries.sql` | 19 plain `SELECT` queries + interactive lock and trigger demos |
 | `docs/ER_model.mmd` | Simplified Mermaid ER diagram with white relationship lines for GitHub dark mode |
 | `docs/DESIGN.md` | Requirement-by-requirement checklist, locking policy, and backup strategy |
-| `docs/DEMO_SCRIPT.md` | Click-by-click 10-step live presentation guide (also built into `/demo` inside the web app) |
+| `docs/DEMO_SCRIPT.md` | Click-by-click 10-step live presentation guide |
 | `app.py` | Entire Flask web app in one clean, beginner-readable Python file (no JavaScript) |
-| `templates/`, `static/style.css` | 9 clean HTML templates + burgundy, cream & slate-blue stylesheet |
+| `templates/`, `static/style.css` | 8 plain HTML templates + simple slate-blue stylesheet |
 | `setup_db.py`, `run.py` | Load MySQL schema/seed and start the web app |
 
 ## Quick start
@@ -26,4 +26,4 @@ python3 setup_db.py
 python3 app.py
 ```
 
-Open **http://127.0.0.1:5050** — click **Use Account** on any demo role (`reception`, `brown`, `wilson`, `garcia`, `finance`, `admin`, all password `demo1234`), and click **Demo Steps** in the top nav bar to follow the 10-step walkthrough live.
+Open **http://127.0.0.1:5050** — click **Use** on any demo role (`reception`, `brown`, `wilson`, `garcia`, `finance`, `admin`, all password `demo1234`).

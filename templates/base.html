@@ -16,7 +16,6 @@
     {% if g.user.role in ('FINANCE', 'RECEPTION', 'SYSADMIN') %}
       <a href="{{ url_for('finance') }}" class="{{ 'active' if ep == 'finance' else '' }}">Finance</a>
     {% endif %}
-    <a href="{{ url_for('demo_guide') }}" class="{{ 'active' if ep == 'demo_guide' else '' }}">Demo Steps</a>
     <span style="float:right;">
       {{ g.user.full_name }} ({{ g.user.specialty_name or g.user.role }})
       <form action="{{ url_for('logout') }}" method="post" style="display:inline;margin-left:8px;">
