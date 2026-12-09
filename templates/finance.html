@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Finance, Audits &amp; Specialist Payments</h1>
+
+<h3>Eligible Cases for Specialist Payment</h3>
+<table>
+  <tr><th>Case</th><th>Specialist</th><th>Rule</th><th>Approved Amt</th><th>Sessions</th><th>Action</th></tr>
+  {% for e in eligible %}
+  <tr>
+    <td><a href="{{ url_for('case_view', case_id=e.case_id) }}">#{{ e.case_id }}</a></td>
+    <td>{{ e.specialist_name }}</td>
+    <td>{{ e.payment_type }} ({{ e.payment_rate }})</td>
+    <td>€{{ '%.2f'|format(e.approved_amount) }}</td>
+    <td>{{ e.sessions_count }}</td>
+    <td>
+      <form method="post" action="{{ url_for('pay_specialist', case_id=e.case_id) }}">
+        <button type="submit">Calculate</button>
+      </form>
+    </td>
+  </tr>
+  {% else %}
+  <tr><td colspan="6">No eligible unpaid cases.</td></tr>
+  {% endfor %}
+</table>
+
+<h3>Specialist Payments</h3>
+<table>
+  <tr><th>ID</th><th>Specialist</th><th>Case</th><th>Basis</th><th>Amount</th><th>Status</th><th>Ref</th><th>Action</th></tr>
+  {% for p in pays %}
+  <tr>
+    <td>{{ p.payment_id }}</td>
+    <td>{{ p.specialist_name }}</td>
+    <td>#{{ p.case_id }}</td>
+    <td>{{ p.calculation_basis }} ({{ p.rate_used }})</td>
+    <td>€{{ '%.2f'|format(p.amount) }}</td>
+    <td>{{ p.status }}</td>
+    <td>{{ p.payment_reference or '-' }}</td>
+    <td>
+      {% if p.status != 'PAID' %}
+      <form method="post" action="{{ url_for('mark_paid', pay_id=p.payment_id) }}">
+        <input name="ref" placeholder="TRF-002" size="9">
+        <button type="submit">Mark Paid</button>
+      </form>
+      {% endif %}
+    </td>
+  </tr>
+  {% endfor %}
+</table>
+
+<h3>All Cases (Cost Review)</h3>
+<table>
+  <tr><th>Case</th><th>Patient</th><th>Specialty</th><th>Status</th><th>Audit</th><th>Est.</th><th>Actual</th><th>Invoiced</th><th>Paid</th></tr>
+  {% for c in cases %}
+  <tr>
+    <td><a href="{{ url_for('case_view', case_id=c.case_id) }}">#{{ c.case_id }}</a></td>
+    <td>{{ c.patient_name }}</td>
+    <td>{{ c.specialty_name }}</td>
+    <td>{{ c.status }}</td>
+    <td>{{ c.audit_status }}</td>
+    <td>€{{ '%.2f'|format(c.estimated_cost) }}</td>
+    <td>€{{ '%.2f'|format(c.actual_cost) }}</td>
+    <td>€{{ '%.2f'|format(c.invoiced) }}</td>
+    <td>€{{ '%.2f'|format(c.paid) }}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+<h3>Audit Log</h3>
+<table>
+  <tr><th>Time</th><th>User</th><th>Entity</th><th>Action</th><th>Change</th></tr>
+  {% for a in audits %}
+  <tr>
+    <td>{{ a.created_at }}</td>
+    <td>{{ a.user_name or '-' }}</td>
+    <td>{{ a.entity }} #{{ a.record_id }}</td>
+    <td>{{ a.action }}</td>
+    <td>{{ a.new_value or a.old_value or '-' }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

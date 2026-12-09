@@ -1,0 +1,30 @@
+<!doctype html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <title>Medical Center</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<div class="nav">
+  <strong>Medical Center</strong> |
+  {% if g.user %}
+    <a href="{{ url_for('patients') }}">Patients</a>
+    <a href="{{ url_for('appointments') }}">Appointments</a>
+    {% if g.user.role in ('FINANCE', 'RECEPTION', 'SYSADMIN') %}
+      <a href="{{ url_for('finance') }}">Finance</a>
+    {% endif %}
+    <span>Logged in: {{ g.user.full_name }} ({{ g.user.specialty_name or g.user.role }})</span>
+    <form action="{{ url_for('logout') }}" method="post" style="display:inline;margin-left:8px;">
+      <button type="submit">Log out</button>
+    </form>
+  {% endif %}
+</div>
+<div class="wrap">
+  {% for cat, msg in get_flashed_messages(with_categories=true) %}
+    <div class="msg {{ cat }}">{{ msg }}</div>
+  {% endfor %}
+  {% block body %}{% endblock %}
+</div>
+</body>
+</html>

@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block body %}
+<p><a href="{{ url_for('patients') }}">&lt;- Back to Patients</a></p>
+<h1>Patient #{{ patient.patient_id }}: {{ patient.first_name }} {{ patient.last_name }}</h1>
+
+<div class="box">
+  {% if mine %}
+    <strong>You hold the editing lock</strong> (expires {{ lock.expires_at.strftime('%H:%M') }}).
+    {% if lock.waiting_name %} <em>Waiting user: {{ lock.waiting_name }}</em> {% endif %}
+    <form method="post" action="{{ url_for('unlock_patient', patient_id=patient.patient_id) }}" style="display:inline;">
+      <button type="submit">Release Lock</button>
+    </form>
+  {% elif lock %}
+    <strong>Locked by {{ lock.locked_by_name }}</strong> until {{ lock.expires_at.strftime('%H:%M') }} (read-only).
+    <form method="post" action="{{ url_for('request_access', patient_id=patient.patient_id) }}" style="display:inline;">
+      <button type="submit">Request Access</button>
+    </form>
+    {% if g.user.role == 'SYSADMIN' %}
+    <form method="post" action="{{ url_for('unlock_patient', patient_id=patient.patient_id) }}" style="display:inline;">
+      <button type="submit">Force Unlock</button>
+    </form>
+    {% endif %}
+  {% else %}
+    Record is unlocked (read-only).
+    <form method="post" action="{{ url_for('lock_patient', patient_id=patient.patient_id) }}" style="display:inline;">
+      <button type="submit">Open for Editing</button>
+    </form>
+  {% endif %}
+</div>
+
+<h3>Shared Patient Info</h3>
+{% if mine %}
+<form method="post" action="{{ url_for('edit_patient', patient_id=patient.patient_id) }}">
+  Phone: <input name="phone" value="{{ patient.phone }}" required>
+  Email: <input name="email" value="{{ patient.email or '' }}"><br>
+  Address: <input name="address" value="{{ patient.address or '' }}">
+  Allergies: <input name="allergies" value="{{ patient.allergies or '' }}"><br>
+  Notes: <input name="medical_notes" value="{{ patient.medical_notes or '' }}" size="50"><br>
+  <button type="submit">Save Changes</button>
+</form>
+{% else %}
+<p>DOB: {{ patient.date_of_birth }} | Phone: {{ patient.phone }} | Email: {{ patient.email or '-' }}<br>
+Address: {{ patient.address or '-' }} | Emergency: {{ patient.emergency_contact or '-' }}<br>
+Allergies: {{ patient.allergies or 'None' }} | Notes: {{ patient.medical_notes or '-' }}</p>
+{% endif %}
+
+<h3>Budget &amp; Financial Summary</h3>
+{% if summary.budget > 0 and (summary.total_estimated > summary.budget or summary.total_actual > summary.budget) %}
+  <div class="msg error">WARNING: Estimated or actual costs exceed approved budget!</div>
+{% endif %}
+<table>
+  <tr><th>Budget</th><th>Estimated</th><th>Actual</th><th>Remaining</th><th>Invoiced</th><th>Paid</th><th>Outstanding</th></tr>
+  <tr>
+    <td>€{{ '%.2f'|format(summary.budget) }}</td>
+    <td>€{{ '%.2f'|format(summary.total_estimated) }}</td>
+    <td>€{{ '%.2f'|format(summary.total_actual) }}</td>
+    <td>€{{ '%.2f'|format(summary.budget - summary.total_actual) }}</td>
+    <td>€{{ '%.2f'|format(summary.total_invoiced) }}</td>
+    <td>€{{ '%.2f'|format(summary.total_paid) }}</td>
+    <td>€{{ '%.2f'|format(summary.total_invoiced - summary.total_paid) }}</td>
+  </tr>
+</table>
+
+{% if g.user.role in ('RECEPTION', 'FINANCE', 'SYSADMIN') %}
+<form method="post" action="{{ url_for('add_budget', patient_id=patient.patient_id) }}">
+  Set Approved Budget (€): <input name="amount" type="number" step="0.01" required>
+  <button type="submit">Save Budget</button>
+</form>
+{% endif %}
+
+<h3>Specialty Cases</h3>
+{% if g.user.role == 'SPECIALIST' and mine %}
+<form method="post" action="{{ url_for('add_case', patient_id=patient.patient_id) }}">
+  New {{ g.user.specialty_name }} Case Title: <input name="title" required>
+  Diagnosis: <input name="diagnosis">
+  <button type="submit">Open Case</button>
+</form>
+{% endif %}
+<table>
+  <tr><th>ID</th><th>Specialty</th><th>Specialist</th><th>Title</th><th>Status</th><th>Audit</th><th>Est.</th><th>Actual</th></tr>
+  {% for c in cases %}
+  {% set can_open = g.user.role in ('FINANCE', 'RECEPTION', 'SYSADMIN') or g.user.specialist_id == c.specialist_id %}
+  <tr>
+    <td>{{ c.case_id }}</td>
+    <td>{{ c.specialty_name }}</td>
+    <td>{{ c.specialist_name }}</td>
+    <td>
+      {% if can_open %}<a href="{{ url_for('case_view', case_id=c.case_id) }}">{{ c.title }}</a>
+      {% else %}<em>Private</em>{% endif %}
+    </td>
+    <td>{{ c.status }}</td>
+    <td>{{ c.audit_status }}</td>
+    <td>€{{ '%.2f'|format(c.estimated_cost) }}</td>
+    <td>€{{ '%.2f'|format(c.actual_cost) }}</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}

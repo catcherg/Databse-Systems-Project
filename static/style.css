@@ -1,0 +1,24 @@
+/* Basic student stylesheet — plain maroon & cream palette */
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 14px;
+  background: #f6f2eb;
+  color: #222;
+  margin: 0;
+}
+.nav {
+  background: #6b1d2f;
+  color: #fff;
+  padding: 10px 16px;
+}
+.nav a { color: #ffdf9e; margin-right: 14px; }
+.wrap { max-width: 980px; margin: 16px auto; padding: 14px 18px; background: #fff; border: 1px solid #ccc; }
+h1, h2, h3 { color: #6b1d2f; margin-top: 16px; margin-bottom: 8px; }
+table { border-collapse: collapse; width: 100%; margin: 8px 0 14px; }
+th, td { border: 1px solid #bbb; padding: 5px 8px; text-align: left; }
+th { background: #ede3d8; }
+.msg { padding: 8px 10px; margin: 8px 0; border: 1px solid #888; background: #fff8dc; }
+.msg.error { background: #fdd; border-color: #c00; color: #800; }
+.msg.ok { background: #dfd; border-color: #080; color: #050; }
+.box { border: 1px solid #ccc; padding: 10px; margin: 10px 0; background: #faf7f2; }
+input, select, textarea { padding: 4px; margin: 2px 4px 6px 0; }

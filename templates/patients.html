@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Patients</h1>
+<form method="get">
+  Search: <input name="q" value="{{ q }}">
+  <button type="submit">Search</button>
+</form>
+
+<table>
+  <tr><th>ID</th><th>Name</th><th>DOB</th><th>Phone</th><th>Allergies</th><th>Budget</th><th>Actual</th><th>Due</th></tr>
+  {% for p in patients %}
+  <tr>
+    <td>{{ p.patient_id }}</td>
+    <td><a href="{{ url_for('patient_view', patient_id=p.patient_id) }}">{{ p.first_name }} {{ p.last_name }}</a></td>
+    <td>{{ p.date_of_birth }}</td>
+    <td>{{ p.phone }}</td>
+    <td>{{ p.allergies or '-' }}</td>
+    <td>€{{ '%.2f'|format(p.budget) }}</td>
+    <td>€{{ '%.2f'|format(p.total_actual) }}</td>
+    <td>€{{ '%.2f'|format(p.due) }}</td>
+  </tr>
+  {% endfor %}
+</table>
+
+{% if g.user.role in ('RECEPTION', 'SYSADMIN') %}
+<div class="box">
+  <h3>Register New Patient</h3>
+  <form method="post" action="{{ url_for('add_patient') }}">
+    First name: <input name="first_name" required>
+    Last name: <input name="last_name" required><br>
+    DOB: <input name="date_of_birth" type="date" required>
+    Phone: <input name="phone" required>
+    Email: <input name="email"><br>
+    Address: <input name="address">
+    Emergency contact: <input name="emergency_contact"><br>
+    Allergies: <input name="allergies">
+    Notes: <input name="medical_notes"><br>
+    <button type="submit">Register Patient</button>
+  </form>
+</div>
+{% endif %}
+{% endblock %}

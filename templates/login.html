@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Sign In</h1>
+<form method="post">
+  Username: <input name="username" required><br>
+  Password: <input name="password" type="password" value="demo1234" required><br>
+  <button type="submit">Log In</button>
+</form>
+
+<h3>Demo Accounts (password: demo1234)</h3>
+<table>
+  <tr><th>Username</th><th>Name</th><th>Role</th></tr>
+  {% for u in users %}
+    <tr><td>{{ u.username }}</td><td>{{ u.full_name }}</td><td>{{ u.role }}</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

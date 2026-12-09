@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block body %}
+<h1>Appointments</h1>
+
+{% if g.user.role in ('RECEPTION', 'SYSADMIN') %}
+<div class="box">
+  <h3>Book Appointment</h3>
+  <form method="post">
+    Patient:
+    <select name="patient_id">
+      {% for p in patients %}<option value="{{ p.patient_id }}">{{ p.first_name }} {{ p.last_name }}</option>{% endfor %}
+    </select>
+    Specialist:
+    <select name="specialist_id">
+      {% for s in specialists %}<option value="{{ s.specialist_id }}">{{ s.full_name }} ({{ s.specialty_name }})</option>{% endfor %}
+    </select><br>
+    Date: <input name="appointment_date" type="date" value="{{ today }}" required>
+    Start: <input name="start_time" type="time" value="09:00" required>
+    Minutes: <input name="duration_minutes" type="number" value="45" size="4">
+    Room: <input name="room" placeholder="Dental Room 1">
+    Reminder: <select name="reminder_method"><option>EMAIL</option><option>SMS</option><option>NONE</option></select>
+    <button type="submit">Book</button>
+  </form>
+  <form method="post" action="{{ url_for('send_reminders') }}" style="margin-top:6px;">
+    <button type="submit">Send Pending Reminders</button>
+  </form>
+</div>
+{% endif %}
+
+<table>
+  <tr><th>Date</th><th>Time</th><th>Patient</th><th>Specialist</th><th>Room</th><th>Status</th><th>Reminder</th></tr>
+  {% for a in appointments %}
+  <tr>
+    <td>{{ a.appointment_date }}</td>
+    <td>{{ a.start_time }} - {{ a.end_time }}</td>
+    <td><a href="{{ url_for('patient_view', patient_id=a.patient_id) }}">{{ a.patient_name }}</a></td>
+    <td>{{ a.specialist_name }} ({{ a.specialty_name }})</td>
+    <td>{{ a.room or '-' }}</td>
+    <td>{{ a.status }}</td>
+    <td>{{ a.reminder_method }} ({{ a.reminder_status }})</td>
+  </tr>
+  {% endfor %}
+</table>
+{% endblock %}
