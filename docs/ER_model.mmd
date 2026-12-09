@@ -1,10 +1,12 @@
 erDiagram
+    %% =========================================================
+    %%  MEDICAL CENTER MANAGEMENT SYSTEM - ER DIAGRAM
+    %% =========================================================
+
+    %% --- 1. Staff & Specialties ---
     users {
         int user_id PK
-        varchar username UK
-        varchar password
         varchar full_name
-        varchar email UK
         varchar role
         boolean is_active
     }
@@ -13,141 +15,49 @@ erDiagram
         int specialty_id PK
         varchar department_name
         varchar specialty_name UK
-        varchar description
     }
 
     specialists {
         int specialist_id PK
         int user_id FK,UK
         int specialty_id FK
-        varchar license_number UK
         varchar payment_type
         decimal payment_rate
     }
 
+    audit_log {
+        int audit_id PK
+        int user_id FK
+        varchar entity
+        varchar action
+        datetime created_at
+    }
+
+    %% --- 2. Shared Patient Record ---
     patients {
         int patient_id PK
         varchar first_name
         varchar last_name
         date date_of_birth
         varchar phone
-        varchar email
-        varchar address
-        varchar emergency_contact
         varchar allergies
-        text medical_notes
-        date registration_date
     }
 
     record_locks {
         int patient_id PK,FK
         int locked_by FK
-        datetime lock_start
         datetime expires_at
         int waiting_user_id FK
-    }
-
-    medical_cases {
-        int case_id PK
-        int patient_id FK
-        int specialty_id FK
-        int specialist_id FK
-        varchar title
-        varchar diagnosis
-        varchar status
-        date opened_date
-        date completed_date
-        varchar variance_explanation
-        varchar audit_status
-        decimal approved_amount
-        int audited_by FK
-        datetime audited_at
-        varchar audit_notes
-    }
-
-    dental_records {
-        int record_id PK
-        int case_id FK
-        date visit_date
-        varchar affected_teeth
-        varchar treatment_type
-        text observations
-        text doctors_notes
-    }
-
-    podiatry_records {
-        int record_id PK
-        int case_id FK
-        date visit_date
-        varchar affected_area
-        varchar treatment_type
-        varchar gait_notes
-        varchar skin_condition
-        varchar nail_condition
-        varchar mobility
-        text observations
-        text doctors_notes
-    }
-
-    physio_records {
-        int record_id PK
-        int case_id FK
-        date visit_date
-        varchar body_area
-        varchar range_of_motion
-        varchar exercise_plan
-        text observations
-        text doctors_notes
-    }
-
-    treatment_plans {
-        int plan_id PK
-        int case_id FK
-        varchar procedure_name
-        int sessions_planned
-        decimal estimated_cost
-        varchar approval_status
-        int approved_by FK
-        varchar notes
-    }
-
-    treatment_sessions {
-        int session_id PK
-        int case_id FK
-        int specialist_id FK
-        date session_date
-        varchar procedure_done
-        decimal actual_cost
-        text progress_notes
-    }
-
-    attachments {
-        int attachment_id PK
-        int case_id FK
-        varchar file_name
-        varchar file_path
-        varchar file_type
-        varchar description
-        int uploaded_by FK
-        datetime uploaded_at
     }
 
     appointments {
         int appointment_id PK
         int patient_id FK
         int specialist_id FK
-        int case_id FK
-        varchar room
         date appointment_date
         time start_time
-        int duration_minutes
-        time end_time
-        varchar appointment_type
         varchar status
-        varchar reminder_method
-        int reminder_hours_before
         varchar reminder_status
-        datetime reminder_sent_at
     }
 
     budgets {
@@ -157,90 +67,106 @@ erDiagram
         decimal allocated_amount
         decimal approved_amount
         varchar status
-        date effective_from
-        date effective_to
-        int approved_by FK
-        varchar notes
     }
 
+    %% --- 3. Separate Cases, Clinical Records, Plans & Costs ---
+    medical_cases {
+        int case_id PK
+        int patient_id FK
+        int specialty_id FK
+        int specialist_id FK
+        varchar title
+        varchar status
+        varchar audit_status
+        decimal approved_amount
+    }
+
+    dental_records {
+        int record_id PK
+        int case_id FK
+        date visit_date
+        varchar affected_teeth
+        text observations
+    }
+
+    podiatry_records {
+        int record_id PK
+        int case_id FK
+        date visit_date
+        varchar affected_area
+        varchar gait_notes
+        text observations
+    }
+
+    physio_records {
+        int record_id PK
+        int case_id FK
+        date visit_date
+        varchar body_area
+        varchar exercise_plan
+        text observations
+    }
+
+    treatment_plans {
+        int plan_id PK
+        int case_id FK
+        varchar procedure_name
+        decimal estimated_cost
+        varchar approval_status
+    }
+
+    treatment_sessions {
+        int session_id PK
+        int case_id FK
+        date session_date
+        varchar procedure_done
+        decimal actual_cost
+    }
+
+    attachments {
+        int attachment_id PK
+        int case_id FK
+        varchar file_name
+        varchar file_type
+        int uploaded_by FK
+    }
+
+    %% --- 4. Billing & Specialist Payments ---
     financial_transactions {
         int transaction_id PK
         int case_id FK
-        varchar reference_code UK
         varchar transaction_type
         decimal amount
         date transaction_date
-        varchar payment_method
-        varchar status
-        int recorded_by FK
-        varchar notes
     }
 
     specialist_payments {
         int payment_id PK
         int specialist_id FK
         int case_id FK,UK
-        varchar calculation_basis
-        decimal rate_used
-        decimal eligible_amount
-        int sessions_count
         decimal amount
         varchar status
-        date calculation_date
-        int approved_by FK
-        varchar payment_reference
         date paid_date
     }
 
-    audit_log {
-        int audit_id PK
-        int user_id FK
-        varchar entity
-        int record_id
-        varchar action
-        varchar old_value
-        varchar new_value
-        datetime created_at
-    }
-
+    %% --- Relationships (clean top-to-bottom flow) ---
+    specialties ||--o{ specialists : "has"
     users ||--o| specialists : "is a"
-    specialties ||--o{ specialists : "includes"
+    users ||--o{ audit_log : "logs"
 
     patients ||--o| record_locks : "locked by"
-    users ||--o{ record_locks : "locks"
-    users |o--o{ record_locks : "waits for"
-
-    patients ||--o{ medical_cases : "has"
-    specialties ||--o{ medical_cases : "categorizes"
-    specialists ||--o{ medical_cases : "supervises"
-    users |o--o{ medical_cases : "audits"
-
-    medical_cases ||--o{ dental_records : "contains"
-    medical_cases ||--o{ podiatry_records : "contains"
-    medical_cases ||--o{ physio_records : "contains"
-
-    medical_cases ||--o{ treatment_plans : "plans"
-    users |o--o{ treatment_plans : "approves"
-
-    medical_cases ||--o{ treatment_sessions : "records"
-    specialists ||--o{ treatment_sessions : "performs"
-
-    medical_cases ||--o{ attachments : "attaches"
-    users ||--o{ attachments : "uploads"
-
     patients ||--o{ appointments : "books"
+    patients ||--o{ budgets : "has"
+    patients ||--o{ medical_cases : "opens"
+
     specialists ||--o{ appointments : "attends"
-    medical_cases |o--o{ appointments : "linked to"
+    specialists ||--o{ medical_cases : "supervises"
 
-    patients ||--o{ budgets : "allocates"
-    medical_cases |o--o{ budgets : "budgeted by"
-    users |o--o{ budgets : "approves"
-
-    medical_cases ||--o{ financial_transactions : "billed via"
-    users ||--o{ financial_transactions : "records"
-
-    specialists ||--o{ specialist_payments : "receives"
-    medical_cases ||--o| specialist_payments : "paid via"
-    users |o--o{ specialist_payments : "approves"
-
-    users |o--o{ audit_log : "logs"
+    medical_cases ||--o{ dental_records : "dental"
+    medical_cases ||--o{ podiatry_records : "podiatry"
+    medical_cases ||--o{ physio_records : "physio"
+    medical_cases ||--o{ treatment_plans : "estimates"
+    medical_cases ||--o{ treatment_sessions : "actuals"
+    medical_cases ||--o{ attachments : "files"
+    medical_cases ||--o{ financial_transactions : "billed"
+    medical_cases ||--o| specialist_payments : "pays"
