@@ -1,43 +1,41 @@
 # 10-Step Demo Walkthrough (Fall 2026 Brief)
 
-This script follows **Section 8 (Example End-to-End Scenario)** and **Appendices A–I** step by step. The exact same checklist is also built into the web app under **Demo Steps** (`/demo`).
+Follows **Section 8 (Example End-to-End Scenario)** and **Appendices A–I** in one browser tab using **Switch User**.
 
 ## Setup before presenting
-1. `python3 setup_db.py` (loads `database/schema.sql`, `database/seed.sql`, and demo attachments)
-2. `python3 app.py` → open **http://127.0.0.1:5050**
-3. Open **Window A** (normal browser) and **Window B** (Incognito/Private window) so two users can be signed in simultaneously.
-4. On the sign-in screen, click **Use Account** next to any demo account (password `demo1234` is pre-filled).
+1. `.venv/bin/python setup_db.py` (resets MySQL with `database/schema.sql`, `database/seed.sql`, and demo images)
+2. `.venv/bin/python app.py` → open **http://127.0.0.1:5050**
+3. On the login page, click **Use** next to any demo account (password `demo1234` is pre-filled).
 
 ## Live Walkthrough
 
-1. **Dashboard & Patient Registration (`reception`, Window A — Section 4.1, Appendix A & H):**
-   - Show the **Dashboard** indicators (*Registered Patients*, *Upcoming Appointments*, *Active Cases*, *Outstanding Balance*) and **Budget Alert** for Mary Jones.
-   - Go to **Patients** → register a new patient (or inspect **John Smith**, who already has the exact Appendix E figures).
-2. **Book Appointments & Trigger Conflict (`reception`, Window A — Section 4.3, Appendix B):**
-   - Go to **Appointments** → schedule a Dentistry visit with **Dr. Brown** and a Podiatry visit with **Dr. Wilson**.
-   - Try booking **Dr. Brown** again at an overlapping time → MySQL trigger `trg_no_double_booking` rejects the insert and displays a red error banner.
-3. **Send Appointment Reminders (`reception`, Window A — Section 4.3):**
-   - Click **Send Pending Reminders** → status switches from `PENDING` to `SENT` and mock reminder files are saved into `outbox/`.
-4. **Lock Patient & Open Dental Case (`brown`, Window A — Section 4.2, Appendix C):**
-   - Sign in as `brown` → open the patient → click **Open for Editing** (acquires 15-minute lock in `record_locks`).
-   - Open a **Dentistry** case → fill the Dental form (affected teeth, treatment type, observations) → upload `database/sample_files/for_demo/sample_xray.png` → add treatment plan estimate (€200). Leave the lock active.
-5. **Concurrent Editing Lock (`wilson`, Window B — Section 4.6, Appendix G):**
-   - Sign in as `wilson` → open the same patient → yellow lock banner explains *"This patient's record is currently being edited by Dr. Michael Brown"* (read-only allowed, edit/new-case forms hidden).
-   - Click **Request Access** → refresh Window A so Dr. Brown sees `Waiting user: Dr. Sarah Wilson`.
-6. **Release Lock, Podiatry Case & Clinical Privacy (`brown` → `wilson` — Sections 4.2 & 5, Appendix D):**
-   - Window A: Dr. Brown clicks **Release Editing Lock**.
-   - Window B: Dr. Wilson clicks **Open for Editing** → opens a separate **Podiatry** case → fills Podiatry-specific fields (affected foot area, gait, skin, nail, mobility) → uploads `database/sample_files/for_demo/sample_foot_photo.png` → adds estimate (€140).
-   - Point out that Dr. Brown's dental case appears as **Private** on the patient page (cannot be opened by Dr. Wilson).
-7. **Budget Monitoring, Overrun Warning & Plan Approval (`reception`, Window A — Section 4.4, Appendix E):**
-   - Open the patient → set budget to **€300** → red **Budget Warning** appears because total estimates (€340) exceed €300.
-   - Update budget to **€500** → warning clears. Open each case (note clinical notes are hidden from reception!) and click **Approve** on the treatment plan.
-8. **Actual Costs, Variance & Cost Freeze Trigger (`brown` / `wilson` — Section 4.4):**
-   - Record delivered sessions (actual costs: e.g. €180 dental, €120 podiatry) → enter a **Variance Explanation** (-€20) → click **Mark Case Completed & Submit for Audit**.
-   - *(Optional proof)* Try recording one more session on the completed case → MySQL trigger `trg_lock_completed_case` blocks it!
-9. **Cost Audit, Invoice, Patient Payment & Specialist Remuneration (`finance`, Window A — Section 4.5, Appendix F):**
-   - Sign in as `finance` → open the completed case waiting in the audit queue (e.g. Mary Jones's Physiotherapy case #3 or your new cases) → click **Approve Audit & Issue Invoice** (fires `trg_log_cost_audit` automatically).
-   - Record a patient payment (Card/Cash/Transfer).
-   - Go to **Finance & Audits** → click **Calculate Payment** (60% for Dentistry/Podiatry, fixed €35/session for Physiotherapy) → enter a transfer reference and click **Mark Paid**.
-10. **Reports, Configurable Payment Rules & Audit Trail (`finance`, Window A — Sections 4.4 & 4.5):**
-    - Open **John Smith** to show the exact Appendix E summary (Budget €500, Estimated €340, Actual €300, Remaining €200, Paid €250, Outstanding €50).
-    - On **Finance & Audits**, demonstrate editing a specialist's **Payment Rule**, filtering the **Period Financial Report**, and reviewing the **Audit Trail**.
+1. **Dashboard & Patient Registration (`reception`):**
+   - Show the **Dashboard** overview and Mary Jones's red **Budget Alert**.
+   - Click **Patients** → register a new patient (e.g. *Alex Carter*).
+2. **Book Appointments & Double-Booking Trigger (`reception`):**
+   - Click **Appointments** → book **Dr. Michael Brown** (Dentistry) and **Dr. Sarah Wilson** (Podiatry).
+   - Try booking **Dr. Brown** again at an overlapping time → blocked by `trg_no_double_booking`.
+3. **Send Reminders (`reception`):**
+   - Click **Send Pending Reminders** → status flips from `PENDING` to `SENT` and mock files are saved to `outbox/`.
+4. **Lock Patient & Dental Case (`brown`):**
+   - Click **Log out** → click **Use** for `brown` → open the patient → click **Open for Editing**.
+   - Open a **Dentistry** case → fill dental fields → upload `database/sample_files/for_demo/sample_xray.png` → add €200 estimate. Leave the lock active.
+5. **Concurrent Editing Lock (`wilson` → `brown`):**
+   - Click **Switch User** (not Log out) → click **Use** for `wilson` → open the same patient → yellow banner shows *Locked by Dr. Michael Brown* (read-only allowed; edit forms hidden) → click **Request Access**.
+   - Click **Switch User** back to `brown` → refresh patient page to show `Waiting user: Dr. Sarah Wilson`.
+6. **Release Lock, Podiatry Case & Clinical Privacy (`brown` → `wilson`):**
+   - As `brown`, click **Release Lock**, then **Log out** and sign in as `wilson`.
+   - Open the patient → note Dr. Brown's dental case shows as *Private*.
+   - Click **Open for Editing** → open a **Podiatry** case → fill podiatry fields → upload `database/sample_files/for_demo/sample_foot_photo.png` → add €140 estimate → click **Release Lock**.
+7. **Budget Monitoring, Overrun Warning & Plan Approval (`reception`):**
+   - Sign in as `reception` → open patient → save budget **€300** (red **Budget Warning** appears because estimates are €340) → update to **€500** (warning clears).
+   - Open each case (clinical notes hidden from reception) and click **Approve** on each treatment plan.
+8. **Actual Costs, Variance & Cost-Freeze Trigger (`brown` & `wilson`):**
+   - Each specialist locks the patient, records delivered sessions (€180 dental, €120 podiatry), adds a variance note, and clicks **Mark Case Completed**.
+   - *(Optional proof)* Try recording another session on the completed case → blocked by `trg_lock_completed_session`.
+9. **Cost Audit, Invoices, Payments & Specialist Pay (`finance`):**
+   - Sign in as `finance` → open completed cases → click **Approve Audit & Issue Invoice** (`trg_log_cost_audit` auto-logs) → record patient payments (€180 `CARD`, €70 `CASH`).
+   - Click **Finance** → click **Calculate** for each approved case (€108 Dr. Brown, €72 Dr. Wilson, or €70 Dr. Garcia fixed fee) → enter a reference and click **Mark Paid**.
+10. **Reports, Payment Rules & Audit Trail (`finance`):**
+    - Show the consolidated patient summary (Budget €500, Est. €340, Actual €300, Remaining €200, Paid €250, Due €50).
+    - On **Finance**, show **Payment Rules**, **Period Financial Report**, and **Audit Trail**.

@@ -27,10 +27,10 @@ Click **Use** next to any account on the login page:
 - **Finance (`/finance`):** Calculate and pay specialist remuneration, review all case costs, edit specialist payment rules, filter period financial reports, and inspect the audit trail.
 
 ## Live Demo Steps (Web App + MySQL)
-1. **Web App (2 browser windows: normal + Incognito):**
+1. **Web App (single tab using Switch User):**
    - `reception`: show Dashboard + register a patient → book Dr. Brown & Dr. Wilson → try double-booking (trigger blocks it) → click **Send Pending Reminders**.
    - `brown`: lock patient → open Dentistry case → fill dental record → upload X-ray → add €200 estimate. Keep lock active.
-   - `wilson` (Incognito): open same patient → show yellow lock warning (read-only allowed) → click **Request Access** → refresh Dr. Brown's screen.
+   - Click **Switch User** → `wilson`: open same patient → show yellow lock warning (read-only allowed) → click **Request Access** → click **Switch User** back to `brown` to see waiting user.
    - `brown` releases lock → `wilson` locks patient → opens separate Podiatry case → show Dr. Brown's case is *Private*.
    - `reception`: set €300 budget (red overrun warning) → update to €500 → approve plans.
    - `brown` & `wilson`: record actual sessions → add variance note → mark **Completed**.

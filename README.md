@@ -16,7 +16,7 @@ A simple, beginner-friendly **MySQL + single-file Flask** web application built 
 | `templates/`, `static/style.css` | 8 plain HTML templates + simple slate-blue stylesheet |
 | `deliverable/` | Complete submission package (Requirements Analysis, Use-Case Diagram, UML Class Diagram, ER Diagram, SQL, Tests & Evidence, User Guide) |
 | `test_app.py` | 14 automated tests covering finance, RBAC, locks, and triggers |
-| `setup_db.py`, `run.py` | Load MySQL schema/seed and start the web app |
+| `setup_db.py` | Loads MySQL schema, sample data, and demo images |
 
 ## Quick start
 
