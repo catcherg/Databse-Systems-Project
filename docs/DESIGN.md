@@ -2,7 +2,7 @@
 
 This document maps every requirement in *Medical Center Management System — Project Description and Requirements (November 2026)* to our beginner-friendly MySQL schema in `database/schema.sql`, `database/seed.sql`, and `database/queries.sql`.
 
-The database uses **plain SQL only** (`INT`, `VARCHAR`, `DATE`, `TIME`, `DATETIME`, `DECIMAL`, `TEXT`, `BOOLEAN`, `PRIMARY KEY`, `FOREIGN KEY`, `UNIQUE`, `CHECK`, **2 simple views**, and **5 short triggers** — no stored procedures, no `ENUM`, no `JSON`, no generated columns).
+The database uses **plain SQL only** (`INT`, `VARCHAR`, `DATE`, `TIME`, `DATETIME`, `DECIMAL`, `TEXT`, `BOOLEAN`, `PRIMARY KEY`, `FOREIGN KEY`, `UNIQUE`, `CHECK`, **2 simple views**, and **10 basic triggers** — no stored procedures, no `ENUM`, no `JSON`, no generated columns).
 
 ---
 
@@ -30,13 +30,18 @@ The database uses **plain SQL only** (`INT`, `VARCHAR`, `DATE`, `TIME`, `DATETIM
 
 ---
 
-## 3. Basic Triggers (5)
+## 3. Basic Triggers (10)
 
 1. **`trg_no_double_booking`** (`BEFORE INSERT ON appointments`) — Blocks overlapping `PENDING`/`CONFIRMED` bookings for the same specialist, patient, or room.
 2. **`trg_no_double_booking_update`** (`BEFORE UPDATE ON appointments`) — Same conflict check when rescheduling an appointment.
-3. **`trg_lock_completed_case`** (`BEFORE INSERT ON treatment_sessions`) — Blocks adding new session costs to a `COMPLETED` or `CANCELLED` case.
-4. **`trg_only_pay_approved_case`** (`BEFORE INSERT ON specialist_payments`) — Blocks paying a specialist unless the case is `COMPLETED` and `APPROVED`.
-5. **`trg_log_cost_audit`** (`AFTER UPDATE ON medical_cases`) — Automatically records `APPROVED` / `REJECTED` audit decisions in `audit_log`.
+3. **`trg_lock_completed_session`** (`BEFORE INSERT ON treatment_sessions`) — Blocks adding new session costs to a `COMPLETED` or `CANCELLED` case.
+4. **`trg_lock_completed_plan`** (`BEFORE INSERT ON treatment_plans`) — Blocks adding new treatment plan estimates to a `COMPLETED` or `CANCELLED` case.
+5. **`trg_only_pay_approved_case`** (`BEFORE INSERT ON specialist_payments`) — Blocks paying a specialist unless the case is `COMPLETED` and `APPROVED`.
+6. **`trg_log_cost_audit`** (`AFTER UPDATE ON medical_cases`) — Automatically logs `APPROVED` / `REJECTED` audit decisions in `audit_log`.
+7. **`trg_log_estimate_change`** (`AFTER INSERT ON treatment_plans`) — Automatically logs new treatment plan estimates in `audit_log`.
+8. **`trg_log_actual_cost`** (`AFTER INSERT ON treatment_sessions`) — Automatically logs new delivered session costs in `audit_log`.
+9. **`trg_log_budget_change`** (`AFTER INSERT ON budgets`) — Automatically logs new patient/case budgets in `audit_log`.
+10. **`trg_protect_audit_log`** (`BEFORE DELETE ON audit_log`) — Keeps `audit_log` append-only by blocking `DELETE`.
 
 ---
 

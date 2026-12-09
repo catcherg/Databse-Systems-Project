@@ -316,10 +316,9 @@ def add_budget(patient_id):
     alloc = float(request.form["allocated_amount"])
     appr = float(request.form.get("approved_amount") or alloc)
     run("UPDATE budgets SET effective_to = CURDATE() WHERE patient_id = %s AND case_id IS NULL AND effective_to IS NULL", (patient_id,))
-    bid = run("INSERT INTO budgets (patient_id, allocated_amount, approved_amount, status, effective_from, approved_by, notes) "
-              "VALUES (%s, %s, %s, 'APPROVED', CURDATE(), %s, %s)",
-              (patient_id, alloc, appr, g.user["user_id"], request.form.get("notes") or None))
-    log_audit("BUDGET", bid, "APPROVED", None, "approved=%.2f" % appr)
+    run("INSERT INTO budgets (patient_id, allocated_amount, approved_amount, status, effective_from, approved_by, notes) "
+        "VALUES (%s, %s, %s, 'APPROVED', CURDATE(), %s, %s)",
+        (patient_id, alloc, appr, g.user["user_id"], request.form.get("notes") or None))
     get_db().commit()
     flash("Patient budget set to €%.2f." % appr, "ok")
     return redirect(url_for("patient_view", patient_id=patient_id))
@@ -407,9 +406,8 @@ def add_plan(case_id):
     if not has_lock(case["patient_id"]):
         return redirect(url_for("case_view", case_id=case_id))
     est = float(request.form["estimated_cost"])
-    pid = run("INSERT INTO treatment_plans (case_id, procedure_name, sessions_planned, estimated_cost) VALUES (%s,%s,%s,%s)",
-              (case_id, request.form["procedure_name"], int(request.form.get("sessions_planned") or 1), est))
-    log_audit("ESTIMATE", pid, "CREATE", None, "estimated=%.2f" % est)
+    run("INSERT INTO treatment_plans (case_id, procedure_name, sessions_planned, estimated_cost) VALUES (%s,%s,%s,%s)",
+        (case_id, request.form["procedure_name"], int(request.form.get("sessions_planned") or 1), est))
     get_db().commit()
     flash("Estimated plan item added.", "ok")
     return redirect(url_for("case_view", case_id=case_id))
@@ -434,9 +432,8 @@ def add_session(case_id):
     if not has_lock(case["patient_id"]):
         return redirect(url_for("case_view", case_id=case_id))
     cost = float(request.form["actual_cost"])
-    sid = run("INSERT INTO treatment_sessions (case_id, specialist_id, session_date, procedure_done, actual_cost) VALUES (%s,%s,%s,%s,%s)",
-              (case_id, g.user["specialist_id"], request.form["session_date"], request.form["procedure_done"], cost))
-    log_audit("ACTUAL_COST", sid, "CREATE", None, "actual=%.2f" % cost)
+    run("INSERT INTO treatment_sessions (case_id, specialist_id, session_date, procedure_done, actual_cost) VALUES (%s,%s,%s,%s,%s)",
+        (case_id, g.user["specialist_id"], request.form["session_date"], request.form["procedure_done"], cost))
     get_db().commit()
     flash("Delivered session recorded.", "ok")
     return redirect(url_for("case_view", case_id=case_id))

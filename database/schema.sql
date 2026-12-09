@@ -5,7 +5,7 @@
 --  staying beginner-friendly:
 --    - Plain SQL types only (no ENUM, no JSON, no generated columns)
 --    - No stored procedures
---    - 17 small tables, 2 summary views, and 5 short triggers
+--    - 17 small tables, 2 summary views, and 10 basic triggers
 -- =====================================================================
 
 DROP DATABASE IF EXISTS medical_center;
@@ -330,7 +330,7 @@ SELECT
 FROM patients p;
 
 -- =====================================================================
---  6. BASIC TRIGGERS (5 short database-level safety rules)
+--  6. BASIC TRIGGERS (10 simple database-level safety & audit rules)
 -- =====================================================================
 
 DELIMITER //
@@ -372,8 +372,8 @@ BEGIN
     END IF;
 END//
 
--- 3. Block adding new session costs once a case is COMPLETED or CANCELLED
-CREATE TRIGGER trg_lock_completed_case
+-- 3. Block adding new delivered session costs once a case is COMPLETED or CANCELLED
+CREATE TRIGGER trg_lock_completed_session
 BEFORE INSERT ON treatment_sessions
 FOR EACH ROW
 BEGIN
@@ -382,7 +382,17 @@ BEGIN
     END IF;
 END//
 
--- 4. Only allow specialist payments for COMPLETED and APPROVED cases
+-- 4. Block adding new treatment plan estimates once a case is COMPLETED or CANCELLED
+CREATE TRIGGER trg_lock_completed_plan
+BEFORE INSERT ON treatment_plans
+FOR EACH ROW
+BEGIN
+    IF (SELECT status FROM medical_cases WHERE case_id = NEW.case_id) IN ('COMPLETED', 'CANCELLED') THEN
+        SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Cannot add treatment plan items to a completed or cancelled case.';
+    END IF;
+END//
+
+-- 5. Only allow specialist payments for COMPLETED and APPROVED cases
 CREATE TRIGGER trg_only_pay_approved_case
 BEFORE INSERT ON specialist_payments
 FOR EACH ROW
@@ -395,7 +405,7 @@ BEGIN
     END IF;
 END//
 
--- 5. Automatically log cost audit decisions into audit_log
+-- 6. Automatically log cost audit approvals/rejections into audit_log
 CREATE TRIGGER trg_log_cost_audit
 AFTER UPDATE ON medical_cases
 FOR EACH ROW
@@ -411,6 +421,59 @@ BEGIN
             CONCAT('audit_status=', NEW.audit_status, ', approved_amount=', COALESCE(NEW.approved_amount, 0))
         );
     END IF;
+END//
+
+-- 7. Automatically log new treatment plan estimates into audit_log
+CREATE TRIGGER trg_log_estimate_change
+AFTER INSERT ON treatment_plans
+FOR EACH ROW
+BEGIN
+    INSERT INTO audit_log (user_id, entity, record_id, action, new_value)
+    VALUES (
+        NEW.approved_by,
+        'ESTIMATE',
+        NEW.plan_id,
+        'CREATE',
+        CONCAT('case=', NEW.case_id, ', procedure=', NEW.procedure_name, ', estimated=', NEW.estimated_cost)
+    );
+END//
+
+-- 8. Automatically log new delivered session actual costs into audit_log
+CREATE TRIGGER trg_log_actual_cost
+AFTER INSERT ON treatment_sessions
+FOR EACH ROW
+BEGIN
+    INSERT INTO audit_log (user_id, entity, record_id, action, new_value)
+    VALUES (
+        (SELECT user_id FROM specialists WHERE specialist_id = NEW.specialist_id),
+        'ACTUAL_COST',
+        NEW.session_id,
+        'CREATE',
+        CONCAT('case=', NEW.case_id, ', procedure=', NEW.procedure_done, ', actual=', NEW.actual_cost)
+    );
+END//
+
+-- 9. Automatically log new patient/case budgets into audit_log
+CREATE TRIGGER trg_log_budget_change
+AFTER INSERT ON budgets
+FOR EACH ROW
+BEGIN
+    INSERT INTO audit_log (user_id, entity, record_id, action, new_value)
+    VALUES (
+        NEW.approved_by,
+        'BUDGET',
+        NEW.budget_id,
+        NEW.status,
+        CONCAT('patient=', NEW.patient_id, ', allocated=', NEW.allocated_amount, ', approved=', COALESCE(NEW.approved_amount, 0))
+    );
+END//
+
+-- 10. Keep audit_log append-only (block deleting audit records)
+CREATE TRIGGER trg_protect_audit_log
+BEFORE DELETE ON audit_log
+FOR EACH ROW
+BEGIN
+    SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'Audit log is append-only and cannot be deleted.';
 END//
 
 DELIMITER ;
