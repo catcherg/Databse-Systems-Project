@@ -1,0 +1,39 @@
+%%{init: {"theme": "dark", "themeVariables": {"lineColor": "#ffffff", "textColor": "#ffffff", "primaryTextColor": "#ffffff", "edgeLabelBackground": "#161b22"}}}%%
+flowchart LR
+    %% Actors
+    REC(["Receptionist"])
+    SPEC(["Specialist\n(Dentist / Podiatrist / Physio)"])
+    FIN(["Finance / Accountant"])
+    ADM(["System Administrator"])
+
+    %% System Boundary
+    subgraph MCMS["Medical Center Management System"]
+        UC1(("UC-1: Register &\nUpdate Patient"))
+        UC2(("UC-2: Manage Appointments\n& Send Reminders"))
+        UC3(("UC-3: Lock / Unlock\nPatient Record"))
+        UC4(("UC-4: Manage Specialty Case,\nRecords, Plans & Images"))
+        UC5(("UC-5: Monitor Budgets &\nApprove Plans"))
+        UC6(("UC-6: Record Actual Costs\n& Complete Case"))
+        UC7(("UC-7: Audit Costs, Invoice\n& Record Payments"))
+        UC8(("UC-8: Calculate Specialist Pay,\nRules & Reports"))
+        UC9(("UC-9: Force Unlock &\nView Audit Trail"))
+    end
+
+    REC --> UC1
+    REC --> UC2
+    REC --> UC3
+    REC --> UC5
+
+    SPEC --> UC3
+    SPEC --> UC4
+    SPEC --> UC6
+
+    FIN --> UC5
+    FIN --> UC7
+    FIN --> UC8
+
+    ADM --> UC1
+    ADM --> UC2
+    ADM --> UC7
+    ADM --> UC8
+    ADM --> UC9

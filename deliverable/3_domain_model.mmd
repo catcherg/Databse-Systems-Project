@@ -1,0 +1,168 @@
+%%{init: {"theme": "dark", "themeVariables": {"lineColor": "#ffffff", "textColor": "#ffffff", "primaryTextColor": "#ffffff", "edgeLabelBackground": "#161b22"}}}%%
+classDiagram
+    class User {
+        +int userId
+        +string username
+        +string fullName
+        +string role
+        +bool isActive
+        +login()
+        +logout()
+    }
+
+    class Specialty {
+        +int specialtyId
+        +string departmentName
+        +string specialtyName
+    }
+
+    class Specialist {
+        +int specialistId
+        +string licenseNumber
+        +string paymentType
+        +decimal paymentRate
+        +calculatePay()
+    }
+
+    class Patient {
+        +int patientId
+        +string firstName
+        +string lastName
+        +date dateOfBirth
+        +string phone
+        +string allergies
+        +getFinancialSummary()
+    }
+
+    class RecordLock {
+        +int patientId
+        +datetime lockStart
+        +datetime expiresAt
+        +acquire()
+        +release()
+        +requestAccess()
+    }
+
+    class Appointment {
+        +int appointmentId
+        +date appointmentDate
+        +time startTime
+        +int durationMinutes
+        +string room
+        +string status
+        +string reminderStatus
+        +sendReminder()
+    }
+
+    class Budget {
+        +int budgetId
+        +decimal allocatedAmount
+        +decimal approvedAmount
+        +string status
+        +approve()
+    }
+
+    class MedicalCase {
+        +int caseId
+        +string title
+        +string diagnosis
+        +string status
+        +string auditStatus
+        +decimal approvedAmount
+        +complete()
+        +approveAudit()
+    }
+
+    class ClinicalRecord {
+        <<abstract>>
+        +int recordId
+        +date visitDate
+        +string observations
+    }
+
+    class DentalRecord {
+        +string affectedTeeth
+        +string treatmentType
+    }
+
+    class PodiatryRecord {
+        +string affectedArea
+        +string gaitNotes
+        +string mobility
+    }
+
+    class PhysioRecord {
+        +string bodyArea
+        +string exercisePlan
+    }
+
+    class TreatmentPlan {
+        +int planId
+        +string procedureName
+        +int sessionsPlanned
+        +decimal estimatedCost
+        +string approvalStatus
+    }
+
+    class TreatmentSession {
+        +int sessionId
+        +date sessionDate
+        +string procedureDone
+        +decimal actualCost
+    }
+
+    class Attachment {
+        +int attachmentId
+        +string fileName
+        +string fileType
+        +string description
+    }
+
+    class FinancialTransaction {
+        +int transactionId
+        +string referenceCode
+        +string transactionType
+        +decimal amount
+        +string paymentMethod
+    }
+
+    class SpecialistPayment {
+        +int paymentId
+        +string calculationBasis
+        +decimal rateUsed
+        +decimal amount
+        +string status
+        +markPaid()
+    }
+
+    class AuditLog {
+        +int auditId
+        +string entity
+        +string action
+        +string oldValue
+        +string newValue
+        +datetime createdAt
+    }
+
+    User "1" -- "0..1" Specialist : is a
+    Specialty "1" -- "0..*" Specialist : includes
+    User "1" -- "0..*" AuditLog : logs
+
+    Patient "1" -- "0..1" RecordLock : locked by
+    Patient "1" -- "0..*" Appointment : books
+    Patient "1" -- "0..*" Budget : allocates
+    Patient "1" -- "0..*" MedicalCase : has
+
+    Specialist "1" -- "0..*" Appointment : attends
+    Specialist "1" -- "0..*" MedicalCase : supervises
+
+    MedicalCase "1" -- "0..*" ClinicalRecord : records
+    ClinicalRecord <|-- DentalRecord
+    ClinicalRecord <|-- PodiatryRecord
+    ClinicalRecord <|-- PhysioRecord
+
+    MedicalCase "1" -- "0..*" TreatmentPlan : estimates
+    MedicalCase "1" -- "0..*" TreatmentSession : actuals
+    MedicalCase "1" -- "0..*" Attachment : attaches
+    MedicalCase "1" -- "0..*" FinancialTransaction : billed via
+    MedicalCase "1" -- "0..1" SpecialistPayment : paid via
