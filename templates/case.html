@@ -1,135 +1,244 @@
 {% extends "base.html" %}
+{% block title %}Case #{{ case.case_id }} — Medical Center{% endblock %}
 {% block body %}
-<p><a href="{{ url_for('patient_view', patient_id=case.patient_id) }}">&lt;- Back to {{ case.first_name }} {{ case.last_name }}</a></p>
-<h1>Case #{{ case.case_id }} ({{ case.specialty_name }}) — {{ case.title }}</h1>
-<p>Specialist: {{ case.specialist_name }} | Status: <strong>{{ case.status }}</strong> | Audit: <strong>{{ case.audit_status }}</strong></p>
+<p class="small"><a href="{{ url_for('patient_view', patient_id=case.patient_id) }}">&larr; Back to {{ case.first_name }} {{ case.last_name }}</a></p>
+<h1>Case #{{ case.case_id }}: {{ case.title }}</h1>
+<p class="muted">
+  {{ case.department_name }} / <strong>{{ case.specialty_name }}</strong> &middot;
+  Responsible Specialist: {{ case.specialist_name }} &middot;
+  <span class="tag info">{{ case.status }}</span>
+  <span class="tag {{ 'ok' if case.audit_status == 'APPROVED' else 'warn' }}">Audit: {{ case.audit_status }}</span>
+</p>
 
+{% if is_owner and not mine %}
+<div class="msg">
+  To edit clinical records, estimates, or sessions, first click <strong>Open for Editing</strong> on
+  <a href="{{ url_for('patient_view', patient_id=case.patient_id) }}">{{ case.first_name }} {{ case.last_name }}'s patient page</a>.
+</div>
+{% endif %}
+
+<div class="row four" style="margin-bottom:16px;">
+  <div class="stat"><div class="label">Estimated Cost</div><div class="val">€{{ '%.2f'|format(summary.estimated_cost) }}</div></div>
+  <div class="stat blue"><div class="label">Actual Cost</div><div class="val">€{{ '%.2f'|format(summary.actual_cost) }}</div></div>
+  <div class="stat green"><div class="label">Invoiced</div><div class="val">€{{ '%.2f'|format(summary.invoiced) }}</div></div>
+  <div class="stat amber"><div class="label">Paid / Due</div><div class="val" style="font-size:1.15rem;">€{{ '%.2f'|format(summary.paid) }} / €{{ '%.2f'|format(summary.invoiced - summary.paid) }}</div></div>
+</div>
+
+{# ================= SPECIALTY-SPECIFIC CLINICAL RECORDS ================= #}
 {% if is_owner %}
-<h3>{{ case.specialty_name }} Clinical Records</h3>
-<p>Diagnosis: {{ case.diagnosis or '-' }}</p>
-{% if mine and case.status != 'COMPLETED' %}
-<form method="post" action="{{ url_for('add_record', case_id=case.case_id) }}" class="box">
-  Date: <input name="visit_date" type="date" value="{{ today }}" required>
-  {% if case.specialty_name == 'Dentistry' %}
-    Teeth: <input name="affected_teeth" placeholder="16, 17">
-    Treatment: <input name="treatment_type"><br>
-  {% elif case.specialty_name == 'Podiatry' %}
-    Foot area: <input name="affected_area">
-    Treatment: <input name="treatment_type">
-    Gait: <input name="gait_notes"><br>
-  {% else %}
-    Body area: <input name="body_area">
-    Exercise plan: <input name="exercise_plan"><br>
-  {% endif %}
-  Observations: <input name="observations" size="45" required>
-  Notes: <input name="doctors_notes">
-  <button type="submit">Add Record</button>
-</form>
-{% endif %}
-<table>
-  <tr><th>Date</th><th>Specialty Details</th><th>Observations</th></tr>
-  {% for r in records %}
-  <tr>
-    <td>{{ r.visit_date }}</td>
-    <td>
-      {% if case.specialty_name == 'Dentistry' %}Teeth: {{ r.affected_teeth or '-' }} | {{ r.treatment_type or '-' }}
-      {% elif case.specialty_name == 'Podiatry' %}Area: {{ r.affected_area or '-' }} | Gait: {{ r.gait_notes or '-' }}
-      {% else %}Area: {{ r.body_area or '-' }} | Plan: {{ r.exercise_plan or '-' }}{% endif %}
-    </td>
-    <td>{{ r.observations }}</td>
-  </tr>
-  {% endfor %}
-</table>
+<div class="panel">
+  <h2>{{ case.specialty_name }} Clinical Form <span class="tag info">Specialty-Specific</span></h2>
+  <p><strong>Diagnosis:</strong> {{ case.diagnosis or '-' }}</p>
 
-<h3>Attachments</h3>
-{% if mine and case.status != 'COMPLETED' %}
-<form method="post" action="{{ url_for('upload_file', case_id=case.case_id) }}" enctype="multipart/form-data">
-  <input type="file" name="file" required>
-  <select name="file_type"><option>XRAY</option><option>PHOTO</option><option>REPORT</option></select>
-  Desc: <input name="description">
-  <button type="submit">Upload</button>
-</form>
-{% endif %}
-<ul>
-  {% for f in files %}
-    <li><a href="{{ url_for('download_file', att_id=f.attachment_id) }}">{{ f.file_name }}</a> ({{ f.file_type }}) — {{ f.description }}</li>
-  {% else %}
-    <li>None</li>
-  {% endfor %}
-</ul>
-{% else %}
-<div class="msg">Clinical records and images are private to {{ case.specialist_name }}.</div>
-{% endif %}
-
-<h3>Treatment Plan (Estimated: €{{ '%.2f'|format(summary.estimated_cost) }})</h3>
-{% if is_owner and mine and case.status != 'COMPLETED' %}
-<form method="post" action="{{ url_for('add_plan', case_id=case.case_id) }}">
-  Procedure: <input name="procedure_name" required>
-  Sessions: <input name="sessions_planned" type="number" value="1" size="4">
-  Est. Cost (€): <input name="estimated_cost" type="number" step="0.01" required>
-  <button type="submit">Add Estimate</button>
-</form>
-{% endif %}
-<table>
-  <tr><th>Procedure</th><th>Sessions</th><th>Estimated</th><th>Status</th></tr>
-  {% for p in plans %}
-  <tr>
-    <td>{{ p.procedure_name }}</td>
-    <td>{{ p.sessions_planned }}</td>
-    <td>€{{ '%.2f'|format(p.estimated_cost) }}</td>
-    <td>
-      {{ p.approval_status }}
-      {% if p.approval_status == 'PENDING' and is_admin %}
-      <form method="post" action="{{ url_for('approve_plan', case_id=case.case_id, plan_id=p.plan_id) }}" style="display:inline;">
-        <button type="submit">Approve</button>
-      </form>
+  {% if mine and case.status != 'COMPLETED' %}
+  <form method="post" action="{{ url_for('add_record', case_id=case.case_id) }}" style="background:#f5f1ea;padding:12px;border-radius:5px;margin-bottom:12px;">
+    <div class="form-row">
+      <div class="field"><label>Visit Date *</label><input name="visit_date" type="date" value="{{ today }}" required></div>
+      {% if case.specialty_name == 'Dentistry' %}
+        <div class="field"><label>Affected Teeth (FDI)</label><input name="affected_teeth" placeholder="e.g. 16, 17"></div>
+        <div class="field">
+          <label>Dental Treatment Type</label>
+          <select name="treatment_type">
+            <option>Dental restoration</option><option>Extraction</option><option>Root canal</option>
+            <option>Crown</option><option>Cleaning</option><option>Other</option>
+          </select>
+        </div>
+      {% elif case.specialty_name == 'Podiatry' %}
+        <div class="field"><label>Affected Foot Area</label><input name="affected_area" placeholder="e.g. Right heel"></div>
+        <div class="field">
+          <label>Podiatry Treatment Type</label>
+          <select name="treatment_type">
+            <option>Physical therapy</option><option>Orthotics</option><option>Nail care</option>
+            <option>Wound care</option><option>Other</option>
+          </select>
+        </div>
+        <div class="field"><label>Gait Assessment</label><input name="gait_notes" placeholder="e.g. Shortened right stride"></div>
+      {% else %}
+        <div class="field"><label>Body Area</label><input name="body_area" placeholder="e.g. Left shoulder"></div>
+        <div class="field"><label>Range of Motion</label><input name="range_of_motion" placeholder="e.g. Abduction 110 deg"></div>
+        <div class="field"><label>Exercise Plan</label><input name="exercise_plan" placeholder="e.g. Daily stretching"></div>
       {% endif %}
-    </td>
-  </tr>
-  {% endfor %}
-</table>
+    </div>
+    {% if case.specialty_name == 'Podiatry' %}
+    <div class="form-row">
+      <div class="field"><label>Skin Condition</label><select name="skin_condition"><option>Normal</option><option>Dry</option><option>Callus</option><option>Ulcer</option><option>Infection</option></select></div>
+      <div class="field"><label>Nail Condition</label><select name="nail_condition"><option>Normal</option><option>Ingrown</option><option>Fungal</option><option>Thickened</option></select></div>
+      <div class="field"><label>Mobility</label><select name="mobility"><option>Full</option><option>Reduced</option><option>Painful</option><option>Needs aid</option></select></div>
+    </div>
+    {% endif %}
+    <div class="form-row">
+      <div class="field"><label>Clinical Observations *</label><input name="observations" required placeholder="Clinical findings"></div>
+      <div class="field"><label>Doctor's Notes</label><input name="doctors_notes" placeholder="Additional notes"></div>
+    </div>
+    <button class="btn small" type="submit">Add {{ case.specialty_name }} Record</button>
+  </form>
+  {% endif %}
 
-<h3>Delivered Sessions (Actual: €{{ '%.2f'|format(summary.actual_cost) }})</h3>
-{% if is_owner and mine %}
-<form method="post" action="{{ url_for('add_session', case_id=case.case_id) }}">
-  Date: <input name="session_date" type="date" value="{{ today }}" required>
-  Procedure: <input name="procedure_done" required>
-  Actual Cost (€): <input name="actual_cost" type="number" step="0.01" required>
-  <button type="submit">Record Session</button>
-</form>
+  <table>
+    <tr><th>Date</th><th>Specialty Fields</th><th>Observations &amp; Notes</th></tr>
+    {% for r in records %}
+    <tr>
+      <td>{{ r.visit_date }}</td>
+      <td>
+        {% if case.specialty_name == 'Dentistry' %}
+          <strong>Teeth:</strong> {{ r.affected_teeth or '-' }} &middot; <strong>Type:</strong> {{ r.treatment_type or '-' }}
+        {% elif case.specialty_name == 'Podiatry' %}
+          <strong>Area:</strong> {{ r.affected_area or '-' }} &middot; <strong>Gait:</strong> {{ r.gait_notes or '-' }}<br>
+          <span class="muted small">Skin: {{ r.skin_condition or '-' }} | Nail: {{ r.nail_condition or '-' }} | Mobility: {{ r.mobility or '-' }}</span>
+        {% else %}
+          <strong>Area:</strong> {{ r.body_area or '-' }} &middot; <strong>ROM:</strong> {{ r.range_of_motion or '-' }}<br>
+          <span class="muted small">Plan: {{ r.exercise_plan or '-' }}</span>
+        {% endif %}
+      </td>
+      <td>{{ r.observations }}{% if r.doctors_notes %}<div class="muted small">{{ r.doctors_notes }}</div>{% endif %}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="3" class="muted">No clinical records entered yet.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="panel">
+  <h2>Images &amp; Documents (X-Rays, Photos, Reports)</h2>
+  {% if mine and case.status != 'COMPLETED' %}
+  <form method="post" action="{{ url_for('upload_file', case_id=case.case_id) }}" enctype="multipart/form-data" class="form-row" style="margin-bottom:10px;">
+    <div class="field"><label>File *</label><input type="file" name="file" required></div>
+    <div class="field"><label>Category</label><select name="file_type"><option>XRAY</option><option>PHOTO</option><option>REPORT</option><option>OTHER</option></select></div>
+    <div class="field"><label>Description *</label><input name="description" required placeholder="e.g. Bitewing X-ray"></div>
+    <button class="btn small" type="submit">Upload</button>
+  </form>
+  {% endif %}
+  <table>
+    <tr><th>File</th><th>Type</th><th>Description</th><th>Uploader</th><th>Date</th></tr>
+    {% for f in files %}
+    <tr>
+      <td><a href="{{ url_for('download_file', att_id=f.attachment_id) }}">{{ f.file_name }}</a></td>
+      <td><span class="tag">{{ f.file_type }}</span></td>
+      <td>{{ f.description }}</td>
+      <td>{{ f.uploaded_by_name }}</td>
+      <td>{{ f.uploaded_at }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="5" class="muted">No attachments uploaded yet.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+{% else %}
+<div class="msg info">
+  Clinical diagnosis, specialty notes, and images are restricted to the responsible specialist (<strong>{{ case.specialist_name }}</strong>). You are viewing the administrative &amp; financial portion of this case.
+</div>
 {% endif %}
-<table>
-  <tr><th>Date</th><th>Procedure</th><th>Actual Cost</th></tr>
-  {% for s in sessions %}
-  <tr><td>{{ s.session_date }}</td><td>{{ s.procedure_done }}</td><td>€{{ '%.2f'|format(s.actual_cost) }}</td></tr>
-  {% endfor %}
-</table>
 
-{% if is_owner and mine and case.status != 'COMPLETED' %}
-<form method="post" action="{{ url_for('complete_case', case_id=case.case_id) }}" class="box">
-  Variance note: <input name="variance_explanation" size="40">
-  <button type="submit">Mark Case Completed</button>
-</form>
-{% endif %}
+{# ================= PLANS (ESTIMATED) vs SESSIONS (ACTUAL) ================= #}
+<div class="row two" style="margin-bottom:16px;">
+  <div class="panel">
+    <h2>Treatment Plan (Estimated Costs)</h2>
+    {% if is_owner and mine and case.status != 'COMPLETED' %}
+    <form method="post" action="{{ url_for('add_plan', case_id=case.case_id) }}" style="margin-bottom:10px;">
+      <div class="form-row">
+        <div class="field"><label>Procedure *</label><input name="procedure_name" required></div>
+        <div class="field" style="max-width:90px;"><label>Sessions</label><input name="sessions_planned" type="number" min="1" value="1"></div>
+        <div class="field" style="max-width:120px;"><label>Est. (€) *</label><input name="estimated_cost" type="number" step="0.01" min="0" required></div>
+      </div>
+      <button class="btn small" type="submit">Add Plan Estimate</button>
+    </form>
+    {% endif %}
+    <table>
+      <tr><th>Procedure</th><th>Sess.</th><th class="num">Est.</th><th>Approval</th></tr>
+      {% for p in plans %}
+      <tr>
+        <td>{{ p.procedure_name }}</td>
+        <td>{{ p.sessions_planned }}</td>
+        <td class="num">€{{ '%.2f'|format(p.estimated_cost) }}</td>
+        <td>
+          <span class="tag {{ 'ok' if p.approval_status == 'APPROVED' else 'warn' }}">{{ p.approval_status }}</span>
+          {% if p.approval_status == 'PENDING' and is_admin %}
+          <form method="post" action="{{ url_for('approve_plan', case_id=case.case_id, plan_id=p.plan_id) }}" style="display:inline;">
+            <button class="btn blue small" type="submit">Approve</button>
+          </form>
+          {% endif %}
+        </td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="muted">No planned procedures yet.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
 
+  <div class="panel">
+    <h2>Delivered Sessions (Actual Costs)</h2>
+    {% if is_owner and mine %}
+    <form method="post" action="{{ url_for('add_session', case_id=case.case_id) }}" style="margin-bottom:10px;">
+      <div class="form-row">
+        <div class="field"><label>Date *</label><input name="session_date" type="date" value="{{ today }}" required></div>
+        <div class="field"><label>Procedure Done *</label><input name="procedure_done" required></div>
+        <div class="field" style="max-width:110px;"><label>Actual (€) *</label><input name="actual_cost" type="number" step="0.01" min="0" required></div>
+      </div>
+      <button class="btn small" type="submit">Record Session</button>
+    </form>
+    {% endif %}
+    <table>
+      <tr><th>Date</th><th>Procedure</th><th class="num">Actual</th></tr>
+      {% for s in sessions %}
+      <tr><td>{{ s.session_date }}</td><td>{{ s.procedure_done }}</td><td class="num">€{{ '%.2f'|format(s.actual_cost) }}</td></tr>
+      {% else %}
+      <tr><td colspan="3" class="muted">No delivered sessions recorded yet.</td></tr>
+      {% endfor %}
+    </table>
+
+    {% if is_owner and mine and case.status != 'COMPLETED' %}
+    <form method="post" action="{{ url_for('complete_case', case_id=case.case_id) }}" style="margin-top:12px;padding-top:10px;border-top:1px solid #e3dbd0;">
+      <div class="form-row">
+        <div class="field"><label>Variance Explanation (if actual differs from estimate)</label><input name="variance_explanation" placeholder="e.g. Less material needed (-€20)"></div>
+      </div>
+      <button class="btn blue small" type="submit">Mark Case Completed &amp; Submit for Audit</button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+{# ================= AUDIT & BILLING ================= #}
 {% if is_admin %}
-<h3>Audit &amp; Billing</h3>
-{% if case.status == 'COMPLETED' and case.audit_status != 'APPROVED' and g.user.role in ('FINANCE', 'SYSADMIN') %}
-<form method="post" action="{{ url_for('audit_case', case_id=case.case_id) }}">
-  Approved Amount (€): <input name="approved_amount" type="number" step="0.01" value="{{ summary.actual_cost }}" required>
-  <button type="submit">Approve Audit &amp; Issue Invoice</button>
-</form>
-{% endif %}
-<form method="post" action="{{ url_for('record_payment', case_id=case.case_id) }}">
-  Record Patient Payment (€): <input name="amount" type="number" step="0.01" required>
-  <select name="payment_method"><option>CARD</option><option>CASH</option><option>TRANSFER</option></select>
-  <button type="submit">Save Payment</button>
-</form>
-<table>
-  <tr><th>Ref</th><th>Type</th><th>Method</th><th>Amount</th><th>Date</th></tr>
-  {% for t in txs %}
-  <tr><td>{{ t.reference_code }}</td><td>{{ t.transaction_type }}</td><td>{{ t.payment_method or '-' }}</td><td>€{{ '%.2f'|format(t.amount) }}</td><td>{{ t.transaction_date }}</td></tr>
-  {% endfor %}
-</table>
+<div class="row two">
+  <div class="panel">
+    <h2>Cost Audit (Section 4.5)</h2>
+    <p><strong>Variance Explanation:</strong> {{ case.variance_explanation or '-' }}<br>
+       <strong>Difference (Actual - Est.):</strong> €{{ '%.2f'|format(summary.actual_cost - summary.estimated_cost) }}</p>
+    {% if case.status == 'COMPLETED' and case.audit_status != 'APPROVED' and g.user.role in ('FINANCE', 'SYSADMIN') %}
+    <form method="post" action="{{ url_for('audit_case', case_id=case.case_id) }}">
+      <div class="form-row">
+        <div class="field"><label>Approved Amount (€)</label><input name="approved_amount" type="number" step="0.01" value="{{ summary.actual_cost }}" required></div>
+        <div class="field"><label>Audit Notes</label><input name="audit_notes" value="Costs verified against sessions."></div>
+      </div>
+      <button class="btn blue small" type="submit">Approve Audit &amp; Issue Invoice</button>
+    </form>
+    {% else %}
+    <p class="muted small">Audit status: <strong>{{ case.audit_status }}</strong></p>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <h2>Invoices &amp; Patient Payments</h2>
+    <form method="post" action="{{ url_for('record_payment', case_id=case.case_id) }}" class="form-row" style="margin-bottom:10px;">
+      <div class="field"><label>Payment (€)</label><input name="amount" type="number" step="0.01" min="0.01" required></div>
+      <div class="field"><label>Method</label><select name="payment_method"><option>CARD</option><option>CASH</option><option>TRANSFER</option><option>INSURANCE</option></select></div>
+      <button class="btn small" type="submit">Record Payment</button>
+    </form>
+    <table>
+      <tr><th>Ref</th><th>Type</th><th>Method</th><th class="num">Amount</th><th>Date</th></tr>
+      {% for t in txs %}
+      <tr>
+        <td>{{ t.reference_code }}</td>
+        <td><span class="tag {{ 'ok' if t.transaction_type == 'PAYMENT' else 'info' }}">{{ t.transaction_type }}</span></td>
+        <td>{{ t.payment_method or '-' }}</td>
+        <td class="num">€{{ '%.2f'|format(t.amount) }}</td>
+        <td>{{ t.transaction_date }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="5" class="muted">No invoices or payments yet.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
 {% endif %}
 {% endblock %}

@@ -1,17 +1,33 @@
 {% extends "base.html" %}
+{% block title %}Sign In — Medical Center{% endblock %}
 {% block body %}
-<h1>Sign In</h1>
-<form method="post">
-  Username: <input name="username" required><br>
-  Password: <input name="password" type="password" value="demo1234" required><br>
-  <button type="submit">Log In</button>
-</form>
+<div class="panel" style="max-width:680px;margin:24px auto;">
+  <h1>Medical Center Management System</h1>
+  <p class="muted">Sign in with a staff account (all demo passwords: <strong>demo1234</strong>).</p>
 
-<h3>Demo Accounts (password: demo1234)</h3>
-<table>
-  <tr><th>Username</th><th>Name</th><th>Role</th></tr>
-  {% for u in users %}
-    <tr><td>{{ u.username }}</td><td>{{ u.full_name }}</td><td>{{ u.role }}</td></tr>
-  {% endfor %}
-</table>
+  <form method="post" class="form-row" style="margin-bottom:18px;">
+    <div class="field"><label>Username</label><input name="username" required placeholder="e.g. reception"></div>
+    <div class="field"><label>Password</label><input name="password" type="password" value="demo1234" required></div>
+    <button class="btn" type="submit">Log In</button>
+  </form>
+
+  <h3>Quick Demo Accounts (1-click sign-in)</h3>
+  <table>
+    <tr><th>Username</th><th>Staff Member</th><th>Role / Specialty</th><th></th></tr>
+    {% for u in users %}
+    <tr>
+      <td><strong>{{ u.username }}</strong></td>
+      <td>{{ u.full_name }}</td>
+      <td><span class="tag info">{{ u.specialty_name or u.role }}</span></td>
+      <td>
+        <form method="post" style="margin:0;">
+          <input type="hidden" name="username" value="{{ u.username }}">
+          <input type="hidden" name="password" value="demo1234">
+          <button class="btn blue small" type="submit">Use Account</button>
+        </form>
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
 {% endblock %}

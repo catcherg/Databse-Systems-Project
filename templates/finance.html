@@ -1,81 +1,138 @@
 {% extends "base.html" %}
+{% block title %}Finance &amp; Audits — Medical Center{% endblock %}
 {% block body %}
-<h1>Finance, Audits &amp; Specialist Payments</h1>
+<h1>Finance, Cost Auditing &amp; Specialist Payments (Appendix F)</h1>
 
-<h3>Eligible Cases for Specialist Payment</h3>
-<table>
-  <tr><th>Case</th><th>Specialist</th><th>Rule</th><th>Approved Amt</th><th>Sessions</th><th>Action</th></tr>
-  {% for e in eligible %}
-  <tr>
-    <td><a href="{{ url_for('case_view', case_id=e.case_id) }}">#{{ e.case_id }}</a></td>
-    <td>{{ e.specialist_name }}</td>
-    <td>{{ e.payment_type }} ({{ e.payment_rate }})</td>
-    <td>€{{ '%.2f'|format(e.approved_amount) }}</td>
-    <td>{{ e.sessions_count }}</td>
-    <td>
-      <form method="post" action="{{ url_for('pay_specialist', case_id=e.case_id) }}">
-        <button type="submit">Calculate</button>
-      </form>
-    </td>
-  </tr>
-  {% else %}
-  <tr><td colspan="6">No eligible unpaid cases.</td></tr>
-  {% endfor %}
-</table>
+<div class="panel">
+  <h2>Calculate Specialist Payments (Completed &amp; Approved Cases Only)</h2>
+  <table>
+    <tr><th>Case</th><th>Specialist</th><th>Rule</th><th class="num">Approved Amt</th><th class="num">Sessions</th><th>Action</th></tr>
+    {% for e in eligible %}
+    <tr>
+      <td><a href="{{ url_for('case_view', case_id=e.case_id) }}">#{{ e.case_id }}</a></td>
+      <td>{{ e.specialist_name }}</td>
+      <td>{{ e.payment_type }} ({{ e.payment_rate }}{% if e.payment_type == 'PERCENTAGE' %}%{% else %}€/session{% endif %})</td>
+      <td class="num">€{{ '%.2f'|format(e.approved_amount) }}</td>
+      <td class="num">{{ e.sessions_count }}</td>
+      <td>
+        {% if g.user.role in ('FINANCE', 'SYSADMIN') %}
+        <form method="post" action="{{ url_for('pay_specialist', case_id=e.case_id) }}" style="margin:0;">
+          <button class="btn small" type="submit">Calculate Payment</button>
+        </form>
+        {% endif %}
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="6" class="muted">No unpaid completed &amp; approved cases waiting.</td></tr>
+    {% endfor %}
+  </table>
 
-<h3>Specialist Payments</h3>
-<table>
-  <tr><th>ID</th><th>Specialist</th><th>Case</th><th>Basis</th><th>Amount</th><th>Status</th><th>Ref</th><th>Action</th></tr>
-  {% for p in pays %}
-  <tr>
-    <td>{{ p.payment_id }}</td>
-    <td>{{ p.specialist_name }}</td>
-    <td>#{{ p.case_id }}</td>
-    <td>{{ p.calculation_basis }} ({{ p.rate_used }})</td>
-    <td>€{{ '%.2f'|format(p.amount) }}</td>
-    <td>{{ p.status }}</td>
-    <td>{{ p.payment_reference or '-' }}</td>
-    <td>
-      {% if p.status != 'PAID' %}
-      <form method="post" action="{{ url_for('mark_paid', pay_id=p.payment_id) }}">
-        <input name="ref" placeholder="TRF-002" size="9">
-        <button type="submit">Mark Paid</button>
-      </form>
-      {% endif %}
-    </td>
-  </tr>
-  {% endfor %}
-</table>
+  <h3>Recorded Specialist Payments</h3>
+  <table>
+    <tr><th>ID</th><th>Specialist</th><th>Case</th><th>Rule Used</th><th class="num">Payout</th><th>Status</th><th>Reference</th><th>Action</th></tr>
+    {% for p in pays %}
+    <tr>
+      <td>#{{ p.payment_id }}</td>
+      <td>{{ p.specialist_name }}</td>
+      <td><a href="{{ url_for('case_view', case_id=p.case_id) }}">#{{ p.case_id }}</a></td>
+      <td>{{ p.calculation_basis }} ({{ p.rate_used }})</td>
+      <td class="num"><strong>€{{ '%.2f'|format(p.amount) }}</strong></td>
+      <td><span class="tag {{ 'ok' if p.status == 'PAID' else 'warn' }}">{{ p.status }}</span></td>
+      <td>{{ p.payment_reference or '-' }}</td>
+      <td>
+        {% if p.status != 'PAID' and g.user.role in ('FINANCE', 'SYSADMIN') %}
+        <form method="post" action="{{ url_for('mark_paid', pay_id=p.payment_id) }}" style="display:flex;gap:4px;margin:0;">
+          <input name="ref" placeholder="TRF-002" style="width:95px;">
+          <button class="btn blue small" type="submit">Mark Paid</button>
+        </form>
+        {% else %}
+          <span class="muted small">{{ p.paid_date or '' }}</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
 
-<h3>All Cases (Cost Review)</h3>
-<table>
-  <tr><th>Case</th><th>Patient</th><th>Specialty</th><th>Status</th><th>Audit</th><th>Est.</th><th>Actual</th><th>Invoiced</th><th>Paid</th></tr>
-  {% for c in cases %}
-  <tr>
-    <td><a href="{{ url_for('case_view', case_id=c.case_id) }}">#{{ c.case_id }}</a></td>
-    <td>{{ c.patient_name }}</td>
-    <td>{{ c.specialty_name }}</td>
-    <td>{{ c.status }}</td>
-    <td>{{ c.audit_status }}</td>
-    <td>€{{ '%.2f'|format(c.estimated_cost) }}</td>
-    <td>€{{ '%.2f'|format(c.actual_cost) }}</td>
-    <td>€{{ '%.2f'|format(c.invoiced) }}</td>
-    <td>€{{ '%.2f'|format(c.paid) }}</td>
-  </tr>
-  {% endfor %}
-</table>
+<div class="panel">
+  <h2>All Cases — Cost Review &amp; Audit Queue</h2>
+  <table>
+    <tr><th>Case</th><th>Patient</th><th>Specialty</th><th>Status</th><th>Audit</th><th class="num">Est.</th><th class="num">Actual</th><th class="num">Diff</th><th class="num">Invoiced</th><th class="num">Paid</th></tr>
+    {% for c in cases %}
+    <tr>
+      <td><a href="{{ url_for('case_view', case_id=c.case_id) }}"><strong>#{{ c.case_id }}</strong></a></td>
+      <td><a href="{{ url_for('patient_view', patient_id=c.patient_id) }}">{{ c.patient_name }}</a></td>
+      <td>{{ c.specialty_name }}</td>
+      <td><span class="tag info">{{ c.status }}</span></td>
+      <td><span class="tag {{ 'ok' if c.audit_status == 'APPROVED' else 'warn' }}">{{ c.audit_status }}</span></td>
+      <td class="num">€{{ '%.2f'|format(c.estimated_cost) }}</td>
+      <td class="num">€{{ '%.2f'|format(c.actual_cost) }}</td>
+      <td class="num">€{{ '%.2f'|format(c.actual_cost - c.estimated_cost) }}</td>
+      <td class="num">€{{ '%.2f'|format(c.invoiced) }}</td>
+      <td class="num">€{{ '%.2f'|format(c.paid) }}</td>
+    </tr>
+    {% endfor %}
+  </table>
+</div>
 
-<h3>Audit Log</h3>
-<table>
-  <tr><th>Time</th><th>User</th><th>Entity</th><th>Action</th><th>Change</th></tr>
-  {% for a in audits %}
-  <tr>
-    <td>{{ a.created_at }}</td>
-    <td>{{ a.user_name or '-' }}</td>
-    <td>{{ a.entity }} #{{ a.record_id }}</td>
-    <td>{{ a.action }}</td>
-    <td>{{ a.new_value or a.old_value or '-' }}</td>
-  </tr>
-  {% endfor %}
-</table>
+<div class="row two">
+  <div class="panel">
+    <h2>Configurable Payment Rules (Section 4.5)</h2>
+    <table>
+      <tr><th>Specialist</th><th>Specialty</th><th>Rule &amp; Rate</th></tr>
+      {% for r in rules %}
+      <tr>
+        <td>{{ r.full_name }}</td>
+        <td>{{ r.specialty_name }}</td>
+        <td>
+          {% if g.user.role in ('FINANCE', 'SYSADMIN') %}
+          <form method="post" action="{{ url_for('update_rule', specialist_id=r.specialist_id) }}" style="display:flex;gap:4px;margin:0;">
+            <select name="payment_type">
+              <option value="PERCENTAGE" {{ 'selected' if r.payment_type == 'PERCENTAGE' else '' }}>PERCENTAGE (%)</option>
+              <option value="FIXED" {{ 'selected' if r.payment_type == 'FIXED' else '' }}>FIXED (€/sess)</option>
+            </select>
+            <input name="payment_rate" type="number" step="0.01" value="{{ r.payment_rate }}" style="width:75px;">
+            <button class="btn outline small" type="submit">Save</button>
+          </form>
+          {% else %}
+            {{ r.payment_type }} ({{ r.payment_rate }})
+          {% endif %}
+        </td>
+      </tr>
+      {% endfor %}
+    </table>
+
+    <h3>Period Financial Report</h3>
+    <form method="get" class="form-row">
+      <div class="field"><label>From</label><input name="start_date" type="date" value="{{ start_date }}"></div>
+      <div class="field"><label>To</label><input name="end_date" type="date" value="{{ end_date }}"></div>
+      <button class="btn outline small" type="submit">Filter</button>
+    </form>
+    <table>
+      <tr><th>Type</th><th class="num">Transactions</th><th class="num">Total</th></tr>
+      {% for p in period %}
+      <tr><td>{{ p.transaction_type }}</td><td class="num">{{ p.tx_count }}</td><td class="num"><strong>€{{ '%.2f'|format(p.total_amount) }}</strong></td></tr>
+      {% else %}
+      <tr><td colspan="3" class="muted">No transactions in this range.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+
+  <div class="panel">
+    <h2>Audit Trail (Auto-Logged + Staff Actions)</h2>
+    <table>
+      <tr><th>Who</th><th>Entity</th><th>Action</th><th>Change</th></tr>
+      {% for a in audits %}
+      <tr>
+        <td>{{ a.user_name or 'System' }}</td>
+        <td>{{ a.entity }} #{{ a.record_id }}</td>
+        <td><span class="tag info">{{ a.action }}</span></td>
+        <td class="small">{{ a.new_value or a.old_value or '-' }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="muted">No audit entries yet.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+</div>
 {% endblock %}

@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block title %}Demo Walkthrough — Medical Center{% endblock %}
+{% block body %}
+<div class="panel">
+  <h1>10-Step Demo Walkthrough (Brief Section 8 &amp; Appendices A–I)</h1>
+  <p class="muted">Open a second <strong>Incognito/Private browser window</strong> to demonstrate concurrent editing locks between two specialists at once.</p>
+
+  <table>
+    <tr><th>Step</th><th>Account</th><th>Action to Perform</th><th>Requirement Proved</th></tr>
+    <tr>
+      <td><span class="step-num">1</span></td>
+      <td><code>reception</code></td>
+      <td>Go to <a href="{{ url_for('patients') }}">Patients</a> and register a new patient (or open <strong>John Smith</strong> to inspect pre-loaded Appendix E numbers).</td>
+      <td>4.1 Shared patient record &amp; unique ID</td>
+    </tr>
+    <tr>
+      <td><span class="step-num">2</span></td>
+      <td><code>reception</code></td>
+      <td>Go to <a href="{{ url_for('appointments') }}">Appointments</a> → book Dr. Brown (Dentistry) and Dr. Wilson (Podiatry). Try booking an overlapping time → blocked by trigger!</td>
+      <td>4.3 Scheduling &amp; <code>trg_no_double_booking</code></td>
+    </tr>
+    <tr>
+      <td><span class="step-num">3</span></td>
+      <td><code>reception</code></td>
+      <td>On <a href="{{ url_for('appointments') }}">Appointments</a>, click <strong>Send Pending Reminders</strong> → status changes to <code>SENT</code> and files appear in <code>outbox/</code>.</td>
+      <td>4.3 Reminder delivery &amp; status log</td>
+    </tr>
+    <tr>
+      <td><span class="step-num">4</span></td>
+      <td><code>brown</code></td>
+      <td>Open the patient → click <strong>Open for Editing</strong> → open a <strong>Dentistry</strong> case → fill dental form (teeth, treatment, observations) → upload <code>sample_xray.png</code> → add estimated plan (€200). <em>Keep lock active.</em></td>
+      <td>4.2 Specialty form, attachments, estimates</td>
+    </tr>
+    <tr>
+      <td><span class="step-num">5</span></td>
+      <td><code>wilson</code> (Incognito)</td>
+      <td>Open the same patient → yellow banner shows <em>Locked by Dr. Michael Brown</em> (read-only allowed, no edit buttons) → click <strong>Request Access</strong> → refresh Dr. Brown's screen to see waiting user.</td>
+      <td>4.6 Concurrent editing lock (Appendix G)</td>
+    </tr>
+    <tr>
+      <td><span class="step-num">6</span></td>
+      <td><code>brown</code> → <code>wilson</code></td>
+      <td>Dr. Brown clicks <strong>Release Lock</strong>. Dr. Wilson clicks <strong>Open for Editing</strong> → opens a separate <strong>Podiatry</strong> case (foot area, gait, skin/nail/mobility) → note Dr. Brown's dental case is <em>Private</em>.</td>
+      <td>4.2 Multi-specialty cases &amp; clinical privacy</td>
+    </tr>
+    <tr>
+      <td><span class="step-num">7</span></td>
+      <td><code>reception</code></td>
+      <td>Open patient → set budget to €300 (triggers red <strong>Budget Warning</strong> if estimates &gt; €300), then update to €500 → open each case and click <strong>Approve</strong> on the treatment plan.</td>
+      <td>4.4 Budget monitoring &amp; overrun alerts</td>
+    </tr>
+    <tr>
+      <td><span class="step-num">8</span></td>
+      <td><code>brown</code> &amp; <code>wilson</code></td>
+      <td>Record delivered sessions (actual costs) → add variance explanation → click <strong>Mark Case Completed</strong>. <em>Optional:</em> try adding another session → blocked by <code>trg_lock_completed_case</code>!</td>
+      <td>4.4 Estimates vs actuals &amp; cost freeze trigger</td>
+    </tr>
+    <tr>
+      <td><span class="step-num">9</span></td>
+      <td><code>finance</code></td>
+      <td>Open completed case (e.g. Mary Jones #3) → click <strong>Approve Audit &amp; Issue Invoice</strong> (auto-logged by <code>trg_log_cost_audit</code>) → record patient payment → on <a href="{{ url_for('finance') }}">Finance &amp; Audits</a>, click <strong>Calculate Payment</strong> &amp; <strong>Mark Paid</strong>.</td>
+      <td>4.5 Auditing, invoicing, specialist pay rules</td>
+    </tr>
+    <tr>
+      <td><span class="step-num">10</span></td>
+      <td><code>finance</code></td>
+      <td>Inspect <strong>John Smith's</strong> Appendix E summary (Budget €500, Actual €300, Remaining €200, Paid €250, Due €50), update a payment rule, filter the <strong>Period Report</strong>, and show the <strong>Audit Log</strong>.</td>
+      <td>4.4 &amp; 4.5 Reports, rules &amp; audit trail</td>
+    </tr>
+  </table>
+</div>
+{% endblock %}

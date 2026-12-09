@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block title %}Dashboard — Medical Center{% endblock %}
+{% block body %}
+<div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-bottom:14px;">
+  <div>
+    <h1>Administration &amp; Clinical Dashboard</h1>
+    <p class="muted" style="margin:0;">Signed in as <strong>{{ g.user.full_name }}</strong> ({{ g.user.specialty_name or g.user.role }})</p>
+  </div>
+  <div>
+    <a class="btn" href="{{ url_for('patients') }}">Patients</a>
+    <a class="btn blue" href="{{ url_for('appointments') }}">Appointments</a>
+    <a class="btn outline" href="{{ url_for('demo_guide') }}">10-Step Demo Guide</a>
+  </div>
+</div>
+
+<div class="row four" style="margin-bottom:16px;">
+  <div class="stat"><div class="label">Registered Patients</div><div class="val">{{ stats.patients }}</div></div>
+  <div class="stat blue"><div class="label">Upcoming Appointments</div><div class="val">{{ stats.appointments }}</div></div>
+  <div class="stat amber"><div class="label">Active Cases</div><div class="val">{{ stats.active_cases }}</div></div>
+  <div class="stat green"><div class="label">Outstanding Balance</div><div class="val">€{{ '%.2f'|format(stats.outstanding) }}</div></div>
+</div>
+
+{% if alerts %}
+<div class="msg error">
+  <strong>Budget Alerts:</strong>
+  {% for a in alerts %}
+    <div>
+      <a href="{{ url_for('patient_view', patient_id=a.patient_id) }}">{{ a.patient_name }}</a> —
+      Approved Budget €{{ '%.2f'|format(a.budget) }}, Estimated €{{ '%.2f'|format(a.total_estimated) }}, Actual €{{ '%.2f'|format(a.total_actual) }}
+    </div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div class="row two">
+  <div class="panel">
+    <h2>Upcoming Appointments</h2>
+    <table>
+      <tr><th>Date / Time</th><th>Patient</th><th>Specialist</th><th>Status</th></tr>
+      {% for a in upcoming %}
+      <tr>
+        <td>{{ a.appointment_date }} {{ a.start_time|hm }}</td>
+        <td><a href="{{ url_for('patient_view', patient_id=a.patient_id) }}">{{ a.patient_name }}</a></td>
+        <td>{{ a.specialist_name }} <span class="muted small">({{ a.specialty_name }})</span></td>
+        <td><span class="tag {{ 'ok' if a.status == 'CONFIRMED' else 'warn' }}">{{ a.status }}</span></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="muted">No upcoming appointments.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+
+  {% if g.user.role == 'SPECIALIST' %}
+  <div class="panel">
+    <h2>My {{ g.user.specialty_name }} Cases</h2>
+    <table>
+      <tr><th>Case</th><th>Patient</th><th>Status</th><th>Audit</th></tr>
+      {% for c in my_cases %}
+      <tr>
+        <td><a href="{{ url_for('case_view', case_id=c.case_id) }}">#{{ c.case_id }} {{ c.title }}</a></td>
+        <td><a href="{{ url_for('patient_view', patient_id=c.patient_id) }}">{{ c.patient_name }}</a></td>
+        <td><span class="tag info">{{ c.status }}</span></td>
+        <td><span class="tag {{ 'ok' if c.audit_status == 'APPROVED' else 'warn' }}">{{ c.audit_status }}</span></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="muted">No assigned cases yet.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% else %}
+  <div class="panel">
+    <h2>Completed Cases Waiting for Cost Audit</h2>
+    <table>
+      <tr><th>Case</th><th>Patient</th><th class="num">Est.</th><th class="num">Actual</th></tr>
+      {% for c in audit_queue %}
+      <tr>
+        <td><a href="{{ url_for('case_view', case_id=c.case_id) }}">#{{ c.case_id }} {{ c.specialty_name }}</a></td>
+        <td>{{ c.patient_name }}</td>
+        <td class="num">€{{ '%.2f'|format(c.estimated_cost) }}</td>
+        <td class="num">€{{ '%.2f'|format(c.actual_cost) }}</td>
+      </tr>
+      {% else %}
+      <tr><td colspan="4" class="muted">No cases pending audit.</td></tr>
+      {% endfor %}
+    </table>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

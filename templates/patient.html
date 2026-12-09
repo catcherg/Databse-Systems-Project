@@ -1,98 +1,164 @@
 {% extends "base.html" %}
+{% block title %}{{ patient.first_name }} {{ patient.last_name }} — Medical Center{% endblock %}
 {% block body %}
-<p><a href="{{ url_for('patients') }}">&lt;- Back to Patients</a></p>
-<h1>Patient #{{ patient.patient_id }}: {{ patient.first_name }} {{ patient.last_name }}</h1>
+<p class="small"><a href="{{ url_for('patients') }}">&larr; Back to Patients</a></p>
+<h1>{{ patient.first_name }} {{ patient.last_name }} <span class="muted small">(#{{ patient.patient_id }})</span></h1>
+<p class="muted">DOB: {{ patient.date_of_birth }} &middot; Registered: {{ patient.registration_date }} &middot; Phone: {{ patient.phone }}</p>
 
-<div class="box">
-  {% if mine %}
+{# Concurrent Editing Lock Bar (Section 4.6 & Appendix G) #}
+{% if mine %}
+<div class="lock-box mine">
+  <div>
     <strong>You hold the editing lock</strong> (expires {{ lock.expires_at.strftime('%H:%M') }}).
-    {% if lock.waiting_name %} <em>Waiting user: {{ lock.waiting_name }}</em> {% endif %}
-    <form method="post" action="{{ url_for('unlock_patient', patient_id=patient.patient_id) }}" style="display:inline;">
-      <button type="submit">Release Lock</button>
-    </form>
-  {% elif lock %}
-    <strong>Locked by {{ lock.locked_by_name }}</strong> until {{ lock.expires_at.strftime('%H:%M') }} (read-only).
-    <form method="post" action="{{ url_for('request_access', patient_id=patient.patient_id) }}" style="display:inline;">
-      <button type="submit">Request Access</button>
+    {% if lock.waiting_name %} <span class="tag warn">Waiting user: {{ lock.waiting_name }}</span> {% endif %}
+  </div>
+  <form method="post" action="{{ url_for('unlock_patient', patient_id=patient.patient_id) }}" style="margin:0;">
+    <button class="btn outline small" type="submit">Release Editing Lock</button>
+  </form>
+</div>
+{% elif lock %}
+<div class="lock-box other">
+  <div>
+    <strong>This patient's record is currently being edited by {{ lock.locked_by_name }}</strong>
+    (until {{ lock.expires_at.strftime('%H:%M') }}). Read-only viewing is allowed.
+  </div>
+  <div style="display:flex;gap:6px;">
+    <form method="post" action="{{ url_for('request_access', patient_id=patient.patient_id) }}" style="margin:0;">
+      <button class="btn small" type="submit">Request Access</button>
     </form>
     {% if g.user.role == 'SYSADMIN' %}
-    <form method="post" action="{{ url_for('unlock_patient', patient_id=patient.patient_id) }}" style="display:inline;">
-      <button type="submit">Force Unlock</button>
+    <form method="post" action="{{ url_for('unlock_patient', patient_id=patient.patient_id) }}" style="margin:0;">
+      <button class="btn outline small" type="submit">Force Release</button>
     </form>
     {% endif %}
-  {% else %}
-    Record is unlocked (read-only).
-    <form method="post" action="{{ url_for('lock_patient', patient_id=patient.patient_id) }}" style="display:inline;">
-      <button type="submit">Open for Editing</button>
-    </form>
-  {% endif %}
+  </div>
+</div>
+{% else %}
+<div class="lock-box free">
+  <div><strong>Read-only view.</strong> Click <em>Open for Editing</em> to lock this patient record before updating details or creating a case.</div>
+  <form method="post" action="{{ url_for('lock_patient', patient_id=patient.patient_id) }}" style="margin:0;">
+    <button class="btn small" type="submit">Open for Editing</button>
+  </form>
+</div>
+{% endif %}
+
+{# Consolidated Financial Summary (Appendix E) #}
+<div class="row four" style="margin-bottom:16px;">
+  <div class="stat"><div class="label">Approved Budget</div><div class="val">€{{ '%.2f'|format(summary.budget) }}</div></div>
+  <div class="stat blue"><div class="label">Estimated / Actual</div><div class="val" style="font-size:1.15rem;">€{{ '%.2f'|format(summary.total_estimated) }} / €{{ '%.2f'|format(summary.total_actual) }}</div></div>
+  <div class="stat green"><div class="label">Remaining Budget</div><div class="val">€{{ '%.2f'|format(summary.budget - summary.total_actual) }}</div></div>
+  <div class="stat amber"><div class="label">Paid / Outstanding</div><div class="val" style="font-size:1.15rem;">€{{ '%.2f'|format(summary.total_paid) }} / €{{ '%.2f'|format(summary.total_invoiced - summary.total_paid) }}</div></div>
 </div>
 
-<h3>Shared Patient Info</h3>
-{% if mine %}
-<form method="post" action="{{ url_for('edit_patient', patient_id=patient.patient_id) }}">
-  Phone: <input name="phone" value="{{ patient.phone }}" required>
-  Email: <input name="email" value="{{ patient.email or '' }}"><br>
-  Address: <input name="address" value="{{ patient.address or '' }}">
-  Allergies: <input name="allergies" value="{{ patient.allergies or '' }}"><br>
-  Notes: <input name="medical_notes" value="{{ patient.medical_notes or '' }}" size="50"><br>
-  <button type="submit">Save Changes</button>
-</form>
-{% else %}
-<p>DOB: {{ patient.date_of_birth }} | Phone: {{ patient.phone }} | Email: {{ patient.email or '-' }}<br>
-Address: {{ patient.address or '-' }} | Emergency: {{ patient.emergency_contact or '-' }}<br>
-Allergies: {{ patient.allergies or 'None' }} | Notes: {{ patient.medical_notes or '-' }}</p>
-{% endif %}
-
-<h3>Budget &amp; Financial Summary</h3>
 {% if summary.budget > 0 and (summary.total_estimated > summary.budget or summary.total_actual > summary.budget) %}
-  <div class="msg error">WARNING: Estimated or actual costs exceed approved budget!</div>
-{% endif %}
-<table>
-  <tr><th>Budget</th><th>Estimated</th><th>Actual</th><th>Remaining</th><th>Invoiced</th><th>Paid</th><th>Outstanding</th></tr>
-  <tr>
-    <td>€{{ '%.2f'|format(summary.budget) }}</td>
-    <td>€{{ '%.2f'|format(summary.total_estimated) }}</td>
-    <td>€{{ '%.2f'|format(summary.total_actual) }}</td>
-    <td>€{{ '%.2f'|format(summary.budget - summary.total_actual) }}</td>
-    <td>€{{ '%.2f'|format(summary.total_invoiced) }}</td>
-    <td>€{{ '%.2f'|format(summary.total_paid) }}</td>
-    <td>€{{ '%.2f'|format(summary.total_invoiced - summary.total_paid) }}</td>
-  </tr>
-</table>
-
-{% if g.user.role in ('RECEPTION', 'FINANCE', 'SYSADMIN') %}
-<form method="post" action="{{ url_for('add_budget', patient_id=patient.patient_id) }}">
-  Set Approved Budget (€): <input name="amount" type="number" step="0.01" required>
-  <button type="submit">Save Budget</button>
-</form>
+<div class="msg error">
+  <strong>Budget Warning:</strong> Estimated (€{{ '%.2f'|format(summary.total_estimated) }}) or actual (€{{ '%.2f'|format(summary.total_actual) }}) costs exceed the approved budget (€{{ '%.2f'|format(summary.budget) }}).
+</div>
 {% endif %}
 
-<h3>Specialty Cases</h3>
-{% if g.user.role == 'SPECIALIST' and mine %}
-<form method="post" action="{{ url_for('add_case', patient_id=patient.patient_id) }}">
-  New {{ g.user.specialty_name }} Case Title: <input name="title" required>
-  Diagnosis: <input name="diagnosis">
-  <button type="submit">Open Case</button>
-</form>
-{% endif %}
-<table>
-  <tr><th>ID</th><th>Specialty</th><th>Specialist</th><th>Title</th><th>Status</th><th>Audit</th><th>Est.</th><th>Actual</th></tr>
-  {% for c in cases %}
-  {% set can_open = g.user.role in ('FINANCE', 'RECEPTION', 'SYSADMIN') or g.user.specialist_id == c.specialist_id %}
-  <tr>
-    <td>{{ c.case_id }}</td>
-    <td>{{ c.specialty_name }}</td>
-    <td>{{ c.specialist_name }}</td>
-    <td>
-      {% if can_open %}<a href="{{ url_for('case_view', case_id=c.case_id) }}">{{ c.title }}</a>
-      {% else %}<em>Private</em>{% endif %}
-    </td>
-    <td>{{ c.status }}</td>
-    <td>{{ c.audit_status }}</td>
-    <td>€{{ '%.2f'|format(c.estimated_cost) }}</td>
-    <td>€{{ '%.2f'|format(c.actual_cost) }}</td>
-  </tr>
-  {% endfor %}
-</table>
+<div class="row two" style="margin-bottom:16px;">
+  <div class="panel">
+    <h2>Shared Patient Information</h2>
+    {% if mine and g.user.role in ('RECEPTION', 'SPECIALIST', 'SYSADMIN') %}
+    <form method="post" action="{{ url_for('edit_patient', patient_id=patient.patient_id) }}">
+      <div class="form-row">
+        <div class="field"><label>Phone</label><input name="phone" value="{{ patient.phone }}" required></div>
+        <div class="field"><label>Email</label><input name="email" value="{{ patient.email or '' }}"></div>
+      </div>
+      <div class="form-row">
+        <div class="field"><label>Address</label><input name="address" value="{{ patient.address or '' }}"></div>
+        <div class="field"><label>Emergency Contact</label><input name="emergency_contact" value="{{ patient.emergency_contact or '' }}"></div>
+      </div>
+      <div class="form-row">
+        <div class="field"><label>Allergies</label><input name="allergies" value="{{ patient.allergies or '' }}"></div>
+      </div>
+      <div class="form-row">
+        <div class="field"><label>General Medical Notes</label><textarea name="medical_notes">{{ patient.medical_notes or '' }}</textarea></div>
+      </div>
+      <button class="btn small" type="submit">Save Patient Details</button>
+    </form>
+    {% else %}
+    <p><strong>Email:</strong> {{ patient.email or '-' }}<br>
+       <strong>Address:</strong> {{ patient.address or '-' }}<br>
+       <strong>Emergency Contact:</strong> {{ patient.emergency_contact or '-' }}<br>
+       <strong>Allergies:</strong> {{ patient.allergies or 'None' }}<br>
+       <strong>Medical Notes:</strong> {{ patient.medical_notes or '-' }}</p>
+    {% endif %}
+  </div>
+
+  <div class="panel">
+    <h2>Patient Budget (Appendix E)</h2>
+    {% if g.user.role in ('RECEPTION', 'FINANCE', 'SYSADMIN') %}
+    <form method="post" action="{{ url_for('add_budget', patient_id=patient.patient_id) }}">
+      <div class="form-row">
+        <div class="field"><label>Allocated (€)</label><input name="allocated_amount" type="number" step="0.01" min="0" required></div>
+        <div class="field"><label>Approved Limit (€)</label><input name="approved_amount" type="number" step="0.01" min="0" required></div>
+      </div>
+      <div class="form-row">
+        <div class="field"><label>Notes</label><input name="notes" placeholder="e.g. Approved treatment budget"></div>
+      </div>
+      <button class="btn blue small" type="submit">Save &amp; Approve Budget</button>
+    </form>
+    {% else %}
+    <p class="muted">Budgets are managed by Reception and Finance staff.</p>
+    {% endif %}
+    <p class="small muted" style="margin-top:12px;">
+      Invoiced total: <strong>€{{ '%.2f'|format(summary.total_invoiced) }}</strong> &middot;
+      Paid total: <strong>€{{ '%.2f'|format(summary.total_paid) }}</strong> &middot;
+      Outstanding: <strong>€{{ '%.2f'|format(summary.total_invoiced - summary.total_paid) }}</strong>
+    </p>
+  </div>
+</div>
+
+<div class="panel">
+  <h2>Specialty Cases (Organised Separately per Specialty)</h2>
+  {% if g.user.role == 'SPECIALIST' and mine %}
+  <form method="post" action="{{ url_for('add_case', patient_id=patient.patient_id) }}" class="form-row" style="background:#f5f1ea;padding:10px;border-radius:5px;margin-bottom:12px;">
+    <div class="field"><label>New {{ g.user.specialty_name }} Case Title *</label><input name="title" required placeholder="e.g. Upper molar caries"></div>
+    <div class="field"><label>Initial Diagnosis</label><input name="diagnosis" placeholder="e.g. Dental caries"></div>
+    <button class="btn small" type="submit">Open {{ g.user.specialty_name }} Case</button>
+  </form>
+  {% endif %}
+  <table>
+    <tr><th>Case</th><th>Department / Specialty</th><th>Specialist</th><th>Status</th><th>Audit</th><th class="num">Est.</th><th class="num">Actual</th><th class="num">Paid</th></tr>
+    {% for c in cases %}
+    {% set can_open = g.user.role in ('FINANCE', 'RECEPTION', 'SYSADMIN') or g.user.specialist_id == c.specialist_id %}
+    <tr>
+      <td>
+        {% if can_open %}<a href="{{ url_for('case_view', case_id=c.case_id) }}"><strong>#{{ c.case_id }} {{ c.title }}</strong></a>
+        {% else %}<span class="muted">#{{ c.case_id }} (Private to {{ c.specialist_name }})</span>{% endif %}
+      </td>
+      <td>{{ c.department_name }} / {{ c.specialty_name }}</td>
+      <td>{{ c.specialist_name }}</td>
+      <td><span class="tag info">{{ c.status }}</span></td>
+      <td><span class="tag {{ 'ok' if c.audit_status == 'APPROVED' else 'warn' }}">{{ c.audit_status }}</span></td>
+      <td class="num">€{{ '%.2f'|format(c.estimated_cost) }}</td>
+      <td class="num">€{{ '%.2f'|format(c.actual_cost) }}</td>
+      <td class="num">€{{ '%.2f'|format(c.paid) }}</td>
+    </tr>
+    {% else %}
+    <tr><td colspan="8" class="muted">No cases recorded for this patient yet.</td></tr>
+    {% endfor %}
+  </table>
+</div>
+
+<div class="panel">
+  <h2>Patient Appointments</h2>
+  <table>
+    <tr><th>Date</th><th>Time</th><th>Specialist</th><th>Room</th><th>Type</th><th>Status</th><th>Reminder</th></tr>
+    {% for a in appointments %}
+    <tr>
+      <td>{{ a.appointment_date }}</td>
+      <td>{{ a.start_time|hm }}–{{ a.end_time|hm }}</td>
+      <td>{{ a.specialist_name }} ({{ a.specialty_name }})</td>
+      <td>{{ a.room or '-' }}</td>
+      <td>{{ a.appointment_type }}</td>
+      <td><span class="tag {{ 'ok' if a.status == 'CONFIRMED' else 'info' }}">{{ a.status }}</span></td>
+      <td>{{ a.reminder_method }} — <span class="tag">{{ a.reminder_status }}</span></td>
+    </tr>
+    {% else %}
+    <tr><td colspan="7" class="muted">No appointments scheduled.</td></tr>
+    {% endfor %}
+  </table>
+</div>
 {% endblock %}
