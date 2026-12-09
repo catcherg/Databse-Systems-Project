@@ -60,11 +60,11 @@ FROM podiatry_records pr
 WHERE pr.case_id = 2
 ORDER BY pr.visit_date;
 
--- 2c. Physiotherapy clinical records for Mary Jones's physio case (case 4)
+-- 2c. Physiotherapy clinical records for Mary Jones's physio case (case 3)
 SELECT ph.record_id, ph.visit_date, ph.body_region, ph.pain_level,
        ph.range_of_motion, ph.exercise_plan, ph.observations
 FROM physio_records ph
-WHERE ph.case_id = 4
+WHERE ph.case_id = 3
 ORDER BY ph.visit_date;
 
 -- 2d. Treatment plan (ESTIMATED costs) for a case
@@ -109,7 +109,7 @@ WHERE a.appointment_date = '2026-12-09'
 ORDER BY a.start_time;
 
 -- 3b. Check for double-booking conflicts BEFORE inserting an appointment
---     Example: checking Dr. Brown (specialist_id = 1), Dental Room 1, patient 3
+--     Example: checking Dr. Brown (specialist_id = 1), Dental Room 1, patient 2
 --     on 2026-12-09 from 09:15 to 09:45 (overlaps John Smith's 09:00-09:30 slot).
 --     If this query returns 1 or more rows, there is a conflict!
 SELECT appointment_id, appointment_date, start_time, end_time, room_name, status
@@ -118,7 +118,7 @@ WHERE appointment_date = '2026-12-09'
   AND status IN ('PENDING', 'CONFIRMED')
   AND start_time < '09:45:00'
   AND end_time   > '09:15:00'
-  AND (specialist_id = 1 OR room_name = 'Dental Room 1' OR patient_id = 3);
+  AND (specialist_id = 1 OR room_name = 'Dental Room 1' OR patient_id = 2);
 
 -- 3c. Find upcoming appointments that still need a reminder sent
 SELECT a.appointment_id, a.appointment_date, a.start_time,
@@ -249,20 +249,20 @@ VALUES (1, 3, NOW() + INTERVAL 15 MINUTE);
 DELETE FROM record_locks
 WHERE patient_id = 1 AND locked_by = 3;
 
--- Example B: Approve the audited cost of case 4 (Mary Jones - Physiotherapy)
+-- Example B: Approve the audited cost of case 3 (Mary Jones - Physiotherapy)
 --            Note: trg_log_case_audit automatically writes the row into cost_audit_log!
 UPDATE medical_cases
 SET audit_status = 'APPROVED',
-    approved_amount = 180.00,
-    audited_by = 6,
+    approved_amount = 90.00,
+    audited_by = 2,
     audited_at = NOW(),
-    audit_notes = '4 physiotherapy sessions verified at 45.00 each.'
-WHERE case_id = 4 AND status = 'COMPLETED';
+    audit_notes = '2 physiotherapy sessions verified at 45.00 each.'
+WHERE case_id = 3 AND status = 'COMPLETED';
 
 INSERT INTO financial_transactions (case_id, transaction_type, amount, recorded_by, notes)
-VALUES (4, 'INVOICE', 180.00, 6, 'Invoice for Physiotherapy case');
+VALUES (3, 'INVOICE', 90.00, 2, 'Invoice for Physiotherapy case');
 
--- Example C: Save Dr. Garcia's fixed-fee specialist payment for case 4 (4 sessions x 35 = 140)
+-- Example C: Save Dr. Garcia's fixed-fee specialist payment for case 3 (2 sessions x 35 = 70)
 INSERT INTO specialist_payments (specialist_id, case_id, approved_case_amount, sessions_count, payment_amount, status)
 SELECT c.specialist_id,
        c.case_id,
@@ -277,7 +277,7 @@ SELECT c.specialist_id,
 FROM medical_cases c
 JOIN specialists s ON s.specialist_id = c.specialist_id
 LEFT JOIN treatment_sessions ts ON ts.case_id = c.case_id
-WHERE c.case_id = 4
+WHERE c.case_id = 3
   AND c.status = 'COMPLETED'
   AND c.audit_status = 'APPROVED'
 GROUP BY c.specialist_id, c.case_id, c.approved_amount, s.payment_type, s.payment_rate;
@@ -285,7 +285,7 @@ GROUP BY c.specialist_id, c.case_id, c.approved_amount, s.payment_type, s.paymen
 -- Example D: Approve and mark a specialist payment as PAID
 UPDATE specialist_payments
 SET status = 'PAID',
-    approved_by = 6,
+    approved_by = 2,
     payment_reference = 'TRF-2026-0099',
     paid_date = CURRENT_DATE
 WHERE payment_id = 1;
@@ -296,13 +296,13 @@ WHERE payment_id = 1;
 
 -- Trigger 1 demo (trg_no_double_booking): Dr. Brown already has 09:00-09:30 on 2026-12-09
 INSERT INTO appointments (patient_id, specialist_id, room_name, appointment_date, start_time, end_time, status)
-VALUES (5, 1, 'Dental Room 2', '2026-12-09', '09:15:00', '09:45:00', 'CONFIRMED');
+VALUES (2, 1, 'Dental Room 2', '2026-12-09', '09:15:00', '09:45:00', 'CONFIRMED');
 
 -- Trigger 2 demo (trg_lock_completed_case_costs): Case 1 is already COMPLETED
 INSERT INTO treatment_sessions (case_id, specialist_id, session_date, procedure_performed, actual_cost)
 VALUES (1, 1, '2026-12-09', 'Extra cleaning', 50.00);
 
--- Trigger 3 demo (trg_only_pay_approved_case): Case 3 is still IN_TREATMENT (not completed/approved)
+-- Trigger 3 demo (trg_only_pay_approved_case): Case 4 is still IN_TREATMENT (not completed/approved)
 INSERT INTO specialist_payments (specialist_id, case_id, approved_case_amount, sessions_count, payment_amount)
-VALUES (1, 3, 95.00, 1, 57.00);
+VALUES (1, 4, 300.00, 1, 180.00);
 */

@@ -67,4 +67,4 @@ John Smith (`patient_id = 1`) demonstrates the main multi-specialty workflow:
 
 - Overall patient budget: **€500.00** (remaining budget: **€200.00**)
 - Invoiced: **€300.00**, Paid: **€250.00**, Outstanding balance: **€50.00**
-- Mary Jones (`patient_id = 2`, Case 4, Physiotherapy) is ready in the audit queue (`status = 'COMPLETED'`, `audit_status = 'PENDING'`) to demonstrate approving a case and calculating Dr. Garcia's fixed-fee payment (`4 sessions × €35 = €140`).
+- Mary Jones (`patient_id = 2`, Case 3, Physiotherapy) is ready in the audit queue (`status = 'COMPLETED'`, `audit_status = 'PENDING'`) to demonstrate approving a case and calculating Dr. Garcia's fixed-fee payment (`2 sessions × €35 = €70`).
