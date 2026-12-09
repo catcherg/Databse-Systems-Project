@@ -1,0 +1,146 @@
+{% extends "base.html" %}
+{% block title %}Finance &amp; Audits — Medical Center{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Finance, Cost Auditing &amp; Specialist Payments</h1>
+    <p class="muted">Monitor budgets, audit completed cases, calculate specialist remuneration, and inspect the audit trail.</p>
+  </div>
+</div>
+
+{# 1. Eligible Cases for Specialist Payment Calculation #}
+<div class="card">
+  <h2>Calculate Specialist Payments (Completed &amp; Approved Cases Only)</h2>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>Case</th><th>Specialist</th><th>Rule</th><th class="num">Approved Case Amt</th><th class="num">Sessions</th><th>Action</th></tr></thead>
+      <tbody>
+      {% for e in eligible %}
+        <tr>
+          <td><a href="{{ url_for('case_detail', case_id=e.case_id) }}">#{{ e.case_id }}</a></td>
+          <td>{{ e.specialist_name }}</td>
+          <td>{{ e.payment_type }} ({{ e.payment_rate }}{% if e.payment_type == 'PERCENTAGE' %}%{% else %}€/session{% endif %})</td>
+          <td class="num">{{ e.approved_amount|eur }}</td>
+          <td class="num">{{ e.sessions_count }}</td>
+          <td>
+            {% if g.user.role in ('FINANCE', 'SYSADMIN') %}
+            <form method="post" action="{{ url_for('calculate_specialist_payment', case_id=e.case_id) }}">
+              <button class="btn small" type="submit">Calculate Payment</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="6" class="muted">All completed &amp; approved cases already have specialist payments calculated.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  <h3 style="margin-top:20px;">Recorded Specialist Payments</h3>
+  <div class="table-wrap">
+    <table class="data">
+      <thead><tr><th>ID</th><th>Specialist</th><th>Case</th><th>Basis</th><th class="num">Payout</th><th>Status</th><th>Reference</th><th>Action</th></tr></thead>
+      <tbody>
+      {% for sp in spec_payments %}
+        <tr>
+          <td>#{{ sp.payment_id }}</td>
+          <td>{{ sp.specialist_name }}</td>
+          <td><a href="{{ url_for('case_detail', case_id=sp.case_id) }}">#{{ sp.case_id }}</a></td>
+          <td>{{ sp.calculation_basis }} ({{ sp.rate_used }})</td>
+          <td class="num"><strong>{{ sp.amount|eur }}</strong></td>
+          <td><span class="badge {{ 'ok' if sp.status == 'PAID' else 'warn' }}">{{ sp.status }}</span></td>
+          <td>{{ sp.payment_reference or '-' }}</td>
+          <td>
+            {% if sp.status != 'PAID' and g.user.role in ('FINANCE', 'SYSADMIN') %}
+            <form method="post" action="{{ url_for('mark_specialist_paid', payment_id=sp.payment_id) }}" class="inline-form">
+              <input name="payment_reference" type="text" placeholder="Ref e.g. TRF-002" style="width:120px;padding:4px 8px;font-size:0.8rem;">
+              <button class="btn indigo small" type="submit">Mark Paid</button>
+            </form>
+            {% else %}
+              <span class="muted small">{{ sp.paid_date or '' }}</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{# 2. Case Financial & Audit Overview #}
+<div class="card">
+  <h2>Case Cost Review &amp; Audit Overview</h2>
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
+        <tr>
+          <th>Case</th><th>Patient</th><th>Specialty</th><th>Status</th><th>Audit</th>
+          <th class="num">Est.</th><th class="num">Actual</th><th class="num">Diff</th><th class="num">Invoiced</th><th class="num">Paid</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for c in cases %}
+        <tr>
+          <td><a href="{{ url_for('case_detail', case_id=c.case_id) }}"><strong>#{{ c.case_id }}</strong></a></td>
+          <td><a href="{{ url_for('patient_detail', patient_id=c.patient_id) }}">{{ c.patient_name }}</a></td>
+          <td>{{ c.specialty_name }}</td>
+          <td><span class="badge info">{{ c.status }}</span></td>
+          <td><span class="badge {{ 'ok' if c.audit_status == 'APPROVED' else 'warn' }}">{{ c.audit_status }}</span></td>
+          <td class="num">{{ c.estimated_cost|eur }}</td>
+          <td class="num">{{ c.actual_cost|eur }}</td>
+          <td class="num">{{ (c.actual_cost - c.estimated_cost)|eur }}</td>
+          <td class="num">{{ c.invoiced|eur }}</td>
+          <td class="num">{{ c.paid|eur }}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="grid two">
+  {# 3. Period Financial Report #}
+  <div class="card">
+    <h2>Period Financial Report</h2>
+    <form method="get" class="inline-form" style="margin-bottom:12px;">
+      <input name="start_date" type="date" value="{{ start_date }}" style="width:auto;">
+      <span>to</span>
+      <input name="end_date" type="date" value="{{ end_date }}" style="width:auto;">
+      <button class="btn outline small" type="submit">Filter</button>
+    </form>
+    <table class="data">
+      <thead><tr><th>Transaction Type</th><th class="num">Count</th><th class="num">Total</th></tr></thead>
+      <tbody>
+      {% for r in period_report %}
+        <tr><td>{{ r.transaction_type }}</td><td class="num">{{ r.tx_count }}</td><td class="num"><strong>{{ r.total_amount|eur }}</strong></td></tr>
+      {% else %}
+        <tr><td colspan="3" class="muted">No transactions in this period.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+
+  {# 4. Audit Trail #}
+  <div class="card">
+    <h2>Recent Audit Trail</h2>
+    <div class="table-wrap">
+      <table class="data">
+        <thead><tr><th>Who</th><th>Entity</th><th>Action</th><th>Change</th></tr></thead>
+        <tbody>
+        {% for a in audits %}
+          <tr>
+            <td>{{ a.user_name or 'System' }}</td>
+            <td>{{ a.entity }} #{{ a.record_id }}</td>
+            <td><span class="badge info">{{ a.action }}</span></td>
+            <td class="small">{{ a.new_value or a.old_value or '-' }}</td>
+          </tr>
+        {% else %}
+          <tr><td colspan="4" class="muted">No audit entries yet.</td></tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

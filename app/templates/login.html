@@ -3,66 +3,54 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Sign in - Medical Center Management System</title>
+  <title>Sign In — Medical Center</title>
   <link rel="stylesheet" href="{{ url_for('static', filename='app.css') }}">
 </head>
 <body>
-<div class="login-wrap">
-  <div class="login wide">
-    <form method="post" action="{{ url_for('auth.login') }}" autocomplete="off">
-      <h1>Medical Center</h1>
-      <p class="muted">Management System - sign in</p>
-      {% with messages = get_flashed_messages(with_categories=true) %}
-        {% for category, message in messages %}<div class="alert {{ category }}">{{ message }}</div>{% endfor %}
-      {% endwith %}
-      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
-      <input type="hidden" name="next" value="{{ next }}">
-      <p><label for="username">Username</label>
-        <input id="username" name="username" type="text" required autofocus></p>
-      <p><label for="password">Password</label>
-        <input id="password" name="password" type="password" required></p>
-      <button class="btn" type="submit" style="width:100%">Sign in</button>
-      <p class="muted small" style="margin-top:14px">Signing out, or 30 minutes without activity,
-        ends your session and releases any patient record you had open for editing.</p>
+<div class="login-shell">
+  <div class="login-card">
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:6px;">
+      <span class="brand-dot"></span>
+      <h1 style="margin:0;">Medical Center Management System</h1>
+    </div>
+    <p class="muted" style="margin-bottom:20px;">Sign in with a staff account (all demo passwords: <strong>demo1234</strong>).</p>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in messages %}
+        <div class="alert {{ cat }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+
+    <form method="post" class="form-grid" style="margin-bottom:22px;">
+      <div>
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" required placeholder="e.g. reception">
+      </div>
+      <div>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" required value="demo1234">
+      </div>
+      <div class="full">
+        <button class="btn" type="submit">Sign In</button>
+      </div>
     </form>
 
-    <div class="demo">
-      <h2>How to sign in</h2>
-      <p>This is a demonstration system with fictional data. Each person at the medical center
-        has their own account, and what you can see and do depends on that account's role.
-        Sign in as one of the sample users below; the password for all of them is
-        <code>demo1234</code>.</p>
-      <table class="data">
-        <tr><th>Username</th><th>Role</th><th>What you can do</th><th></th></tr>
-        {% for username, role, what in (
-            ('reception', 'Administrator / Receptionist', 'Register patients, book appointments, send reminders, set and approve budgets'),
-            ('brown', 'Dentist', 'Work on his own dental cases: tooth chart, treatment plan, sessions and costs'),
-            ('wilson', 'Podiatrist', 'Work on her own podiatry cases, with the foot chart'),
-            ('garcia', 'Physiotherapist', 'Her own cases; paid a fixed fee per session'),
-            ('clark', 'Dentist', 'A second dentist, who sees only her own cases'),
-            ('finance', 'Finance / Accountant', 'Audit costs, record payments, calculate specialist payments, run reports'),
-            ('admin', 'System Administrator', 'Users, roles and permissions, settings, record locks, audit trail')) %}
-        <tr>
-          <td><code>{{ username }}</code></td><td>{{ role }}</td><td>{{ what }}</td>
-          <td><button class="btn secondary small" type="button" data-fill="{{ username }}">Use</button></td>
-        </tr>
-        {% endfor %}
-      </table>
-      <p class="muted small" style="margin-top:10px">"Use" fills in the form for that account.
-        To be two users at once (for example to see the patient record lock), sign in as a second
-        account in a private window.</p>
+    <h3>Quick Demo Accounts (click to fill)</h3>
+    <div class="demo-grid">
+      {% for u in demo_users %}
+      <button type="button" class="demo-btn" onclick="pickUser('{{ u.username }}')">
+        <strong>{{ u.full_name }}</strong>
+        <span>{{ u.username }} &middot; {{ u.specialty_name or u.role }}</span>
+      </button>
+      {% endfor %}
     </div>
   </div>
 </div>
 <script>
-  // Convenience for the demo accounts: fill the form, then the user presses Sign in.
-  document.querySelectorAll('[data-fill]').forEach(function (button) {
-    button.addEventListener('click', function () {
-      document.getElementById('username').value = button.getAttribute('data-fill');
-      document.getElementById('password').value = 'demo1234';
-      document.querySelector('.login button[type=submit]').focus();
-    });
-  });
+function pickUser(name) {
+  document.getElementById('username').value = name;
+  document.getElementById('password').value = 'demo1234';
+}
 </script>
 </body>
 </html>

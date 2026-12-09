@@ -73,15 +73,19 @@ def run_sql_file(connection, path):
 
 
 def copy_sample_files(upload_dir):
-    """Seeded attachments point at files in database/sample_files/seed/."""
-    source = os.path.join(DATABASE_DIR, "sample_files", "seed")
+    """Copy demo X-ray and foot images to match seed.sql attachment paths."""
+    source = os.path.join(DATABASE_DIR, "sample_files", "for_demo")
     os.makedirs(upload_dir, exist_ok=True)
-    if not os.path.isdir(source):
-        return 0
+    mapping = {
+        "sample_xray.png": "xray_teeth.png",
+        "sample_foot_photo.png": "foot_photo.png",
+    }
     count = 0
-    for name in os.listdir(source):
-        shutil.copyfile(os.path.join(source, name), os.path.join(upload_dir, name))
-        count += 1
+    for src_name, dst_name in mapping.items():
+        src_path = os.path.join(source, src_name)
+        if os.path.exists(src_path):
+            shutil.copyfile(src_path, os.path.join(upload_dir, dst_name))
+            count += 1
     return count
 
 
@@ -151,9 +155,8 @@ def main():
             print("Check that the MySQL server is running and that DB_USER / DB_PASSWORD "
                   "in .env are correct.", file=sys.stderr)
             sys.exit(1)
-    print("\nDatabase '%s' is ready. Start the app with:  python run.py" % Config.DB_NAME)
-    print("Demo logins (password demo1234): admin, reception, brown, wilson, garcia, "
-          "clark, finance")
+    print("\nDatabase '%s' is ready. Start the app with:  python3 run.py" % Config.DB_NAME)
+    print("Demo logins (password demo1234): admin, reception, finance, brown, wilson, garcia")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+{% block title %}Patients — Medical Center{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>Shared Patient Records</h1>
+    <p class="muted">One shared profile per patient across all specialties.</p>
+  </div>
+  <form method="get" class="inline-form">
+    <input type="search" name="q" value="{{ q }}" placeholder="Search name, phone, email..." style="width:240px;">
+    <button class="btn outline" type="submit">Search</button>
+  </form>
+</div>
+
+<div class="card">
+  <div class="table-wrap">
+    <table class="data">
+      <thead>
+        <tr>
+          <th>ID</th><th>Patient</th><th>DOB</th><th>Phone</th><th>Allergies</th>
+          <th class="num">Budget</th><th class="num">Actual</th><th class="num">Due</th><th>Lock Status</th>
+        </tr>
+      </thead>
+      <tbody>
+      {% for p in patients %}
+        <tr>
+          <td>#{{ p.patient_id }}</td>
+          <td><a href="{{ url_for('patient_detail', patient_id=p.patient_id) }}"><strong>{{ p.first_name }} {{ p.last_name }}</strong></a></td>
+          <td>{{ p.date_of_birth }}</td>
+          <td>{{ p.phone }}</td>
+          <td>{{ p.allergies or '-' }}</td>
+          <td class="num">{{ p.budget|eur }}</td>
+          <td class="num">{{ p.total_actual|eur }}</td>
+          <td class="num">{{ p.outstanding|eur }}</td>
+          <td>
+            {% if p.locked_by_name %}
+              <span class="badge warn">Editing: {{ p.locked_by_name }}</span>
+            {% else %}
+              <span class="badge ok">Available</span>
+            {% endif %}
+          </td>
+        </tr>
+      {% else %}
+        <tr><td colspan="9" class="muted">No matching patients.</td></tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if g.user.role in ('RECEPTION', 'SYSADMIN') %}
+<div class="card">
+  <h2>Register New Patient</h2>
+  <form method="post" action="{{ url_for('create_patient') }}" class="form-grid">
+    <div><label>First Name *</label><input name="first_name" type="text" required></div>
+    <div><label>Last Name *</label><input name="last_name" type="text" required></div>
+    <div><label>Date of Birth *</label><input name="date_of_birth" type="date" required></div>
+    <div><label>Phone *</label><input name="phone" type="text" required></div>
+    <div><label>Email</label><input name="email" type="email"></div>
+    <div><label>Emergency Contact</label><input name="emergency_contact" type="text"></div>
+    <div class="full"><label>Address</label><input name="address" type="text"></div>
+    <div><label>Allergies</label><input name="allergies" type="text"></div>
+    <div><label>General Medical Notes</label><input name="medical_notes" type="text"></div>
+    <div class="full"><button class="btn" type="submit">Register Patient</button></div>
+  </form>
+</div>
+{% endif %}
+{% endblock %}
