@@ -1,10 +1,7 @@
 %%{init: {"theme": "dark", "themeVariables": {"lineColor": "#ffffff", "textColor": "#ffffff", "primaryTextColor": "#ffffff", "edgeLabelBackground": "#161b22"}}}%%
 erDiagram
-    %% =========================================================
-    %%  MEDICAL CENTER MANAGEMENT SYSTEM - ER DIAGRAM
-    %% =========================================================
 
-    %% --- 1. Staff & Specialties ---
+    %% Staff & Specialties
     users {
         int user_id PK
         varchar full_name
@@ -34,7 +31,7 @@ erDiagram
         datetime created_at
     }
 
-    %% --- 2. Shared Patient Record ---
+    %% Patients
     patients {
         int patient_id PK
         varchar first_name
@@ -70,7 +67,7 @@ erDiagram
         varchar status
     }
 
-    %% --- 3. Separate Cases, Clinical Records, Plans & Costs ---
+    %% Cases & Clinical Records
     medical_cases {
         int case_id PK
         int patient_id FK
@@ -132,7 +129,7 @@ erDiagram
         int uploaded_by FK
     }
 
-    %% --- 4. Billing & Specialist Payments ---
+    %% Billing & Payments
     financial_transactions {
         int transaction_id PK
         int case_id FK
@@ -150,7 +147,7 @@ erDiagram
         date paid_date
     }
 
-    %% --- Relationships (clean top-to-bottom flow) ---
+    %% Relationships
     specialties ||--o{ specialists : "has"
     users ||--o| specialists : "is a"
     users ||--o{ audit_log : "logs"

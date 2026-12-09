@@ -1,10 +1,4 @@
-"""Simple automated tests for the Medical Center Management System.
-
-Run with:  .venv/bin/python test_app.py
-Resets the database with setup_db.py, runs 14 tests covering financial
-calculations, access control, record locking, and MySQL triggers, then
-resets the database back to clean sample data.
-"""
+# Automated tests for Medical Center app
 import os
 import pymysql
 
@@ -31,7 +25,6 @@ def login_as(client, username):
 
 
 def run_all_tests():
-    # Reset DB to clean sample data before testing
     setup_db.main()
     conn = db_connect()
     cur = conn.cursor()
@@ -44,7 +37,7 @@ def run_all_tests():
         passed += 1
         print(f"PASS [{passed:02d}] {name}")
 
-    # --- A. Access control & clinical privacy ---
+    # Access control
     def t01():
         c = app.test_client()
         assert c.get("/patients").status_code == 302  # redirected to /login
@@ -67,7 +60,7 @@ def run_all_tests():
         assert c.post("/case/1/audit", data={"approved_amount": "180"}).status_code == 403
     check("Reception sees case costs without private clinical notes and cannot audit", t03)
 
-    # --- B. Financial calculations (Appendices E & F) ---
+    # Finance
     def t04():
         cur.execute("SELECT * FROM v_patient_summary WHERE patient_id = 1")
         r = cur.fetchone()
@@ -104,7 +97,7 @@ def run_all_tests():
         assert b"Budget Warning" in res.data  # Mary Jones estimates 390 > budget 200
     check("Budget overrun warning shown when estimates exceed approved budget", t07)
 
-    # --- C. Concurrent editing lock (Section 4.6 & Appendix G) ---
+    # Locks
     def t08():
         c1, c2 = app.test_client(), app.test_client()
         login_as(c1, "brown")
@@ -125,7 +118,7 @@ def run_all_tests():
         c2.post("/patient/1/unlock")
     check("Concurrent patient lock blocks 2nd user, tracks waiting user, and transfers on release", t08)
 
-    # --- D. Database triggers & integrity constraints ---
+    # Triggers
     def t09():
         try:
             cur.execute(
@@ -185,7 +178,6 @@ def run_all_tests():
     check("Trigger trg_log_cost_audit automatically recorded Case #3 approval in audit_log", t14)
 
     conn.close()
-    # Leave DB clean for the live demo
     setup_db.main()
     print(f"\nALL {passed} TESTS PASSED!")
 

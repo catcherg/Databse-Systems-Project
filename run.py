@@ -1,4 +1,4 @@
-"""Shortcut to start the web app:  python3 run.py  (or python3 app.py)"""
+# Start Flask app
 import os
 from app import app
 

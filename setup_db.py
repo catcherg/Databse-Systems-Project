@@ -1,4 +1,4 @@
-"""Load database/schema.sql and database/seed.sql into MySQL:  python3 setup_db.py"""
+# Load schema.sql and seed.sql into MySQL
 import getpass
 import os
 import shutil

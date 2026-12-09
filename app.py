@@ -1,4 +1,4 @@
-"""Simple single-file Flask web app built around the Fall 2026 Medical Center demo."""
+# Medical Center Flask app
 import os
 import uuid
 from datetime import date, datetime, timedelta
@@ -28,7 +28,7 @@ os.makedirs(UPLOAD_DIR, exist_ok=True)
 os.makedirs(OUTBOX_DIR, exist_ok=True)
 
 
-# ----------------------------- database helpers -----------------------------
+# DB helpers
 
 def get_db():
     if "db" not in g:
@@ -126,7 +126,7 @@ def db_error(err):
     return "<h2>Database Error</h2><p>%s</p><p>Check that MySQL is running and setup_db.py has been run.</p>" % msg, 500
 
 
-# ----------------------------- 1. auth & dashboard --------------------------
+# Auth and dashboard
 
 @app.route("/login", methods=["GET", "POST"])
 def login():
@@ -187,7 +187,7 @@ def dashboard():
                            audit_queue=audit_queue, my_cases=my_cases)
 
 
-# ----------------------------- 2. patients & locks --------------------------
+# Patients and locks
 
 @app.route("/patients")
 def patients():
@@ -324,7 +324,7 @@ def add_budget(patient_id):
     return redirect(url_for("patient_view", patient_id=patient_id))
 
 
-# ----------------------------- 3. cases & clinical --------------------------
+# Cases and clinical records
 
 @app.route("/patient/<int:patient_id>/cases/add", methods=["POST"])
 def add_case(patient_id):
@@ -482,7 +482,7 @@ def download_file(att_id):
     return send_from_directory(UPLOAD_DIR, os.path.basename(att["file_path"]), download_name=att["file_name"])
 
 
-# ----------------------------- 4. appointments ------------------------------
+# Appointments
 
 @app.route("/appointments", methods=["GET", "POST"])
 def appointments():
@@ -544,7 +544,7 @@ def send_reminders():
     return redirect(url_for("appointments"))
 
 
-# ----------------------------- 5. finance, rules & reports ------------------
+# Finance and reports
 
 @app.route("/finance")
 def finance():
