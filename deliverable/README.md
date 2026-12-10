@@ -12,3 +12,4 @@ Every item required by **Section 9 (Expected Deliverables)** of the Fall 2026 Pr
 | **8. Sample data (3 specialties, multi-case patients)** | [5_seed.sql](5_seed.sql) |
 | **9. Test cases & testing evidence** | [7_testing.md](7_testing.md), [7_test_app.py](7_test_app.py) |
 | **10. User guide & final demo walkthrough (Web App + 10-step SQL)** | [8_user_guide_and_demo.md](8_user_guide_and_demo.md), [6_demo_queries.sql](6_demo_queries.sql) |
+| **Project Report (PDF)** | [Database-systems-report.pdf](Database-systems-report.pdf) |
